@@ -27,3 +27,9 @@ Canon EOS 200D.
   without blending, so a few tall parts show a small step where two photos meet. The crops
   come from single positions and have no seams.
 - Shooting took about 45 minutes, merging 16 minutes and stitching 2 minutes.
+
+## License
+
+The images are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+use them for anything, including commercially, as long as you credit
+"Kamil Skowron, boardscan-images" and link back here. Full text in [LICENSE](LICENSE).
