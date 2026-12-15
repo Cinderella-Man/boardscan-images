@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Graphics Card Back · boardscan</title>
+<meta name="description" content="The back of a graphics card photographed at about 4 µm per pixel. Zoom in to see every part.">
+<meta property="og:title" content="Graphics card back, at 4 µm per pixel">
+<meta property="og:description" content="200 × 111 mm of circuit board in 52,329 × 30,543 pixels. Zoom in to see every part.">
+<meta property="og:image" content="https://cinderella-man.github.io/boardscan-images/preview.jpg">
+<meta name="theme-color" content="#0b0d0c">
+<!-- A zoomable view of the full scan. The image is cut into Deep Zoom tiles (tiles/card.dzi),
+     so the browser only loads the part on screen at the detail it needs. Everything here is
+     static files; OpenSeadragon draws the tiles. How the tiles are made: README.md next to
+     this file in the repository. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"
+        integrity="sha512-VKBuvrXdP1AXvfs+m4l3ZNZSI4PFJF0K0hGJJZ4RiNRkvFMO4IwFRHkoTc7xsdZhMgkLn+Ioq4elndAZicBcRQ=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<style>
+  /* One dark screen: the scan fills it, and the controls float over it on smoked glass,
+     because the board is black and anything light around it would glare. */
+  :root {
+    --stage: #0b0d0c;
+    --glass: rgba(16, 19, 17, 0.78);
+    --glass-hi: rgba(36, 41, 38, 0.92);
+    --line: rgba(255, 255, 255, 0.14);
+    --ink: #eef0ec;
+    --muted: #a3aba4;
+    --gold: #e0b75e;
+    --focus: #7fb0ff;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+    --gap: max(12px, env(safe-area-inset-left, 0px));
+    color-scheme: dark;
+  }
+  html, body { margin: 0; height: 100%; background: var(--stage); color: var(--ink); font: 14px/1.45 var(--sans); overflow: hidden; }
+  a { color: var(--gold); text-underline-offset: 2px; }
+  #viewer { position: fixed; inset: 0; }
+  .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+  .info {
+    position: fixed; z-index: 5; top: max(12px, env(safe-area-inset-top, 0px)); left: var(--gap);
+    max-width: min(420px, calc(100vw - 2 * 12px - 64px)); padding: 12px 14px; display: grid; gap: 6px;
+  }
+  .info h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.005em; }
+  .info .meta { margin: 0; font: 12px/1.4 var(--mono); color: var(--muted); }
+  .info .about { margin: 0; color: var(--ink); font-size: 13px; }
+  .info .lic { margin: 0; font-size: 12px; color: var(--muted); }
+  .info details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; list-style: none; }
+  .info details summary::-webkit-details-marker { display: none; }
+  .info details summary::before { content: "+ "; font-family: var(--mono); }
+  .info details[open] summary::before { content: "− "; }
+  .info details[open] summary { margin-bottom: 6px; }
+  .info details > div { display: grid; gap: 6px; }
+
+  .tools {
+    position: fixed; z-index: 5; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
+    display: grid; gap: 2px; padding: 4px;
+  }
+  .tools button {
+    width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px;
+    background: transparent; color: var(--ink); cursor: pointer; padding: 0;
+  }
+  .tools button:hover { background: var(--glass-hi); }
+  .tools button:focus-visible, .places button:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .tools svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .tools hr { border: 0; height: 1px; background: var(--line); margin: 3px 6px; }
+  .tools .lvl { font: 600 11px/1 var(--mono); color: var(--muted); text-align: center; padding: 4px 0 2px; }
+
+  .places {
+    position: fixed; z-index: 5; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+    padding: 0; max-width: calc(100vw - 24px);
+  }
+  .places summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 13.5px; list-style: none; display: flex; gap: 8px; align-items: center; }
+  .places summary::-webkit-details-marker { display: none; }
+  .places summary::after { content: "▾"; color: var(--muted); font-size: 11px; }
+  .places[open] summary::after { content: "▴"; }
+  .places ol { margin: 0; padding: 0 6px 6px; list-style: none; display: grid; gap: 1px; max-height: 60vh; overflow: auto; }
+  .places button {
+    width: 100%; text-align: left; background: transparent; border: 0; color: var(--ink); cursor: pointer;
+    padding: 8px 10px; border-radius: 6px; font: 13.5px/1.3 var(--sans); display: grid; gap: 1px; min-width: 220px;
+  }
+  .places button:hover { background: var(--glass-hi); }
+  .places button small { color: var(--muted); font: 11.5px/1.3 var(--mono); }
+
+  .readout {
+    position: fixed; z-index: 5; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    padding: 8px 12px; display: flex; gap: 14px; align-items: center; font: 12px/1 var(--mono); color: var(--ink);
+  }
+  .scalebar { display: grid; gap: 5px; justify-items: start; }
+  .scalebar i { display: block; height: 6px; border: 2px solid var(--ink); border-top: 0; box-sizing: border-box; }
+  .readout .zoom { color: var(--muted); }
+
+  .status { position: fixed; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px; color: var(--muted); }
+  .toast { position: fixed; z-index: 6; left: 50%; bottom: 70px; transform: translateX(-50%); padding: 8px 14px; font-size: 13px; }
+
+  /* OpenSeadragon's minimap */
+  .navigator { border: 1px solid var(--line) !important; border-radius: 6px; background: var(--glass) !important; }
+  .displayregion { border: 2px solid var(--gold) !important; }
+
+  @media (max-width: 640px) {
+    .info { padding: 10px 12px; max-width: calc(100vw - 24px - 150px); }
+    .info h1 { font-size: 15px; }
+    .tools { top: auto; bottom: 64px; transform: none; }
+    .places button { min-width: 0; }
+    .places ol { max-height: 50vh; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="viewer" aria-label="Zoomable scan of the back of a graphics card"></div>
+
+<section class="info glass" aria-label="About this image">
+  <h1>Graphics card, back</h1>
+  <p class="meta">200 × 111 mm · 52,329 × 30,543 px · about 4 µm per pixel</p>
+  <details id="about">
+    <summary>How it was made</summary>
+    <div>
+      <p class="about">A Canon EOS 200D on a small CNC machine photographed the card in 224 overlapping
+        positions, 10 focus heights at each. The heights were merged into one sharp photo per position,
+        brightness was evened out, dust specks were removed, and the photos were stitched together.</p>
+      <p class="about"><a href="https://github.com/Cinderella-Man/boardscan">boardscan</a> (the code) ·
+        <a href="https://github.com/Cinderella-Man/boardscan-images">boardscan-images</a> ·
+        <a href="https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-back-v2">full image, 582 MB</a></p>
+      <p class="lic">CC BY 4.0 · Kamil Skowron, boardscan-images</p>
+    </div>
+  </details>
+</section>
+
+<details class="places glass" id="places">
+  <summary>Places</summary>
+  <ol id="place-list"></ol>
+</details>
+
+<nav class="tools glass" aria-label="Zoom">
+  <button type="button" id="zin" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button type="button" id="zout" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <div class="lvl" id="lvl" aria-live="polite">–</div>
+  <hr>
+  <button type="button" id="zfit" title="Whole card (0)" aria-label="Show the whole card"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button type="button" id="z11" title="Actual pixels (1)" aria-label="Zoom to actual pixels"><svg viewBox="0 0 24 24"><path d="M7 7v10M5 9l2-2M16 7v10M14 9l2-2M11.5 10v.01M11.5 14v.01"/></svg></button>
+  <hr>
+  <button type="button" id="zlink" title="Copy a link to this view" aria-label="Copy a link to this view"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+  <button type="button" id="zfull" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M20 9V4h-5M15 20h5v-5M4 15v5h5"/></svg></button>
+</nav>
+
+<div class="readout glass" aria-hidden="true">
+  <div class="scalebar"><span id="sb-label">–</span><i id="sb-bar" style="width:80px"></i></div>
+  <span class="zoom" id="zoom-pct"></span>
+</div>
+
+<div class="status glass" id="status">Loading…</div>
+<div class="toast glass" id="toast" hidden></div>
+
+<noscript><p style="padding:16px">This viewer needs JavaScript. A smaller copy of the image is at
+  <a href="preview.jpg">preview.jpg</a>.</p></noscript>
+
+<script>
+(() => {
+  const PX_PER_MM = 249.3;                     // camera calibration for this scan
+  const IMG_W = 52329, IMG_H = 30543;
+  // Named places, as rectangles in image pixels: [x, y, width, height].
+  const PLACES = [
+    ["PCIe edge connector", "the gold fingers that plug into the slot", [17440, 26160, 22680, 3200]],
+    ["Around the GPU", "decoupling capacitors behind the graphics chip", [20060, 10760, 6980, 6400]],
+    ["Tantalum capacitor C842", "330 µF, with its printed markings", [29070, 11190, 2470, 1600]],
+    ["Flash chip U3", "IS25WQ040, a 4 Mbit serial flash", [26890, 6250, 1745, 1455]],
+    ["Cooler screw", "one of the four around the GPU", [14680, 4940, 2470, 2470]],
+    ["Board lettering", "CAN ICES-3(B) / NMB-3(B)", [17880, 1160, 8140, 1455]],
+    ["Label and barcode", "the paper sticker with the part number", [1740, 6830, 3780, 13370]],
+    ["Manufacturing marks", "UL mark, board code and date", [31250, 23250, 2760, 2760]],
+  ];
+
+  const $ = id => document.getElementById(id);
+  OpenSeadragon.setImageFormatsSupported({ webp: true });   // every current browser shows WebP
+  const viewer = OpenSeadragon({
+    id: "viewer",
+    tileSources: "tiles/card.dzi",
+    showNavigationControl: false,
+    showNavigator: !matchMedia("(max-width: 640px)").matches,   // phones: pinch and the Fit button instead
+    navigatorPosition: "BOTTOM_LEFT",
+    navigatorSizeRatio: 0.2,
+    navigatorAutoFade: false,
+    maxZoomPixelRatio: 4,
+    minZoomImageRatio: 0.8,
+    visibilityRatio: 0.6,
+    zoomPerClick: 2,
+    zoomPerScroll: 1.3,
+    animationTime: 0.7,
+    blendTime: 0.15,
+    timeout: 60000,
+    gestureSettingsMouse: { clickToZoom: false, dblClickToZoom: true },
+    gestureSettingsTouch: { pinchRotate: false, dblClickToZoom: true },
+  });
+  const vp = () => viewer.viewport;
+
+  // ---- readouts: scale bar in mm, zoom as % of full resolution ----
+  const NICE = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+  function readout() {
+    if (!viewer.world.getItemCount()) return;
+    const z = vp().viewportToImageZoom(vp().getZoom(true));     // screen px per image px
+    const pxPerMm = z * PX_PER_MM;
+    let mm = NICE[0];
+    for (const n of NICE) if (n * pxPerMm <= 140) mm = n;
+    $("sb-bar").style.width = Math.round(mm * pxPerMm) + "px";
+    $("sb-label").textContent = mm < 1 ? `${Math.round(mm * 1000)} µm` : `${mm} mm`;
+    const pct = z * 100;
+    $("zoom-pct").textContent = (pct < 10 ? pct.toFixed(1) : Math.round(pct)) + " %";
+    $("lvl").textContent = pct < 10 ? pct.toFixed(1) + "%" : Math.round(pct) + "%";
+  }
+  viewer.addHandler("animation", readout);
+  viewer.addHandler("resize", readout);
+
+  // ---- link to the current view: #x=..&y=..&w=.. (centre and width in image pixels) ----
+  function viewToHash() {
+    const b = vp().viewportToImageRectangle(vp().getBounds());
+    const x = Math.round(b.x + b.width / 2), y = Math.round(b.y + b.height / 2), w = Math.round(b.width);
+    return `#x=${x}&y=${y}&w=${w}`;
+  }
+  function hashToView(hash) {
+    const p = new URLSearchParams(hash.replace(/^#/, ""));
+    const x = +p.get("x"), y = +p.get("y"), w = +p.get("w");
+    if (!isFinite(x) || !isFinite(y) || !(w > 0) || !p.has("x")) return false;
+    const c = viewer.container, h = w * c.clientHeight / Math.max(1, c.clientWidth);
+    vp().fitBounds(vp().imageToViewportRectangle(x - w / 2, y - h / 2, w, h), true);
+    return true;
+  }
+  let settled = false;
+  viewer.addHandler("animation-finish", () => {
+    readout();
+    if (!settled) return;
+    try { history.replaceState(null, "", viewToHash()); } catch (e) {}
+  });
+  window.addEventListener("hashchange", () => hashToView(location.hash));
+
+  viewer.addHandler("open", () => {
+    hashToView(location.hash);
+    readout();
+    setTimeout(() => (settled = true), 800);
+  });
+  viewer.addHandler("tile-drawn", function once() { $("status").hidden = true; viewer.removeHandler("tile-drawn", once); });
+  viewer.addHandler("open-failed", () => { $("status").textContent = "The image tiles could not be loaded."; });
+
+  // ---- controls ----
+  const zoomBy = f => { vp().zoomBy(f); vp().applyConstraints(); };
+  $("zin").onclick = () => zoomBy(2);
+  $("zout").onclick = () => zoomBy(0.5);
+  $("zfit").onclick = () => vp().goHome();
+  $("z11").onclick = () => { vp().zoomTo(vp().imageToViewportZoom(1)); vp().applyConstraints(); };
+  $("zfull").onclick = () => {
+    const d = document;
+    if (d.fullscreenElement) d.exitFullscreen?.();
+    else d.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800); }
+  $("zlink").onclick = () => {
+    const url = location.href.split("#")[0] + viewToHash();
+    try { history.replaceState(null, "", viewToHash()); } catch (e) {}
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast("Link copied"), () => toast("Link is in the address bar"));
+    else toast("Link is in the address bar");
+  };
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("input, textarea, select")) return;
+    if (e.key === "+" || e.key === "=") { zoomBy(2); e.preventDefault(); }
+    else if (e.key === "-" || e.key === "_") { zoomBy(0.5); e.preventDefault(); }
+    else if (e.key === "0") { vp().goHome(); }
+    else if (e.key === "1") { $("z11").click(); }
+  });
+
+  // ---- places ----
+  const list = $("place-list");
+  PLACES.forEach(([name, note, r]) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    const mm = `${(r[2] / PX_PER_MM).toFixed(r[2] < 2500 ? 1 : 0)} × ${(r[3] / PX_PER_MM).toFixed(r[3] < 2500 ? 1 : 0)} mm`;
+    b.innerHTML = `<span></span><small></small>`;
+    b.querySelector("span").textContent = name;
+    b.querySelector("small").textContent = `${note} · ${mm}`;
+    b.onclick = () => {
+      const pad = 0.08;
+      vp().fitBounds(vp().imageToViewportRectangle(r[0] - r[2] * pad, r[1] - r[3] * pad, r[2] * (1 + 2 * pad), r[3] * (1 + 2 * pad)));
+      $("places").open = false;
+    };
+    li.appendChild(b); list.appendChild(li);
+  });
+})();
+</script>
+</body>
+</html>

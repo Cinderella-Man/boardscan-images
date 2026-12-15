@@ -6,6 +6,10 @@ Canon EOS 200D.
 
 ![Preview of the full scan](preview.jpg)
 
+**[Explore the full scan in your browser](https://cinderella-man.github.io/boardscan-images/)**:
+zoom from the whole card down to single pixels, without downloading the 582 MB file. The viewer's
+source and how it's built are in [site/](site/).
+
 ## v2 (2026-12-15)
 
 | File | Size | What it is |
