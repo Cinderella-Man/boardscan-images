@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Graphics Card Back · boardscan</title>
-<meta name="description" content="The back of a graphics card photographed at about 4 µm per pixel. Zoom in to see every part.">
-<meta property="og:title" content="Graphics card back, at 4 µm per pixel">
-<meta property="og:description" content="200 × 111 mm of circuit board in 52,329 × 30,543 pixels. Zoom in to see every part.">
+<title>Graphics Card · boardscan</title>
+<meta name="description" content="Both sides of a graphics card photographed at about 4 µm per pixel. Zoom in to see every part.">
+<meta property="og:title" content="A graphics card at 4 µm per pixel, both sides">
+<meta property="og:description" content="200 × 111 mm of circuit board in about 53,000 × 31,500 pixels per side. Zoom in to see every part.">
 <meta property="og:image" content="https://cinderella-man.github.io/boardscan-images/preview.jpg">
 <meta name="theme-color" content="#0b0d0c">
-<!-- A zoomable view of the full scan. The image is cut into Deep Zoom tiles (tiles/card.dzi),
+<!-- A zoomable view of both sides of the scan. Each image is cut into Deep Zoom tiles (tiles/front.dzi, tiles/back.dzi),
      so the browser only loads the part on screen at the detail it needs. Everything here is
      static files; OpenSeadragon draws the tiles. How the tiles are made: README.md next to
      this file in the repository. -->
@@ -52,6 +52,13 @@
   .info details[open] summary::before { content: "− "; }
   .info details[open] summary { margin-bottom: 6px; }
   .info details > div { display: grid; gap: 6px; }
+  .sides { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; width: max-content; }
+  .sides button {
+    border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer;
+    font: 600 12.5px/1 var(--sans); padding: 8px 14px;
+  }
+  .sides button[aria-pressed="true"] { background: var(--glass-hi); color: var(--ink); }
+  .sides button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
   .tools {
     position: fixed; z-index: 5; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
@@ -109,20 +116,22 @@
 </style>
 </head>
 <body>
-<div id="viewer" aria-label="Zoomable scan of the back of a graphics card"></div>
+<div id="viewer" aria-label="Zoomable scan of a graphics card"></div>
 
 <section class="info glass" aria-label="About this image">
-  <h1>Graphics card, back</h1>
-  <p class="meta">200 × 111 mm · 52,329 × 30,543 px · about 4 µm per pixel</p>
+  <h1 id="title">Graphics card</h1>
+  <div class="sides" role="group" aria-label="Side of the card">
+    <button type="button" data-side="front" aria-pressed="false">Front</button>
+    <button type="button" data-side="back" aria-pressed="false">Back</button>
+  </div>
+  <p class="meta" id="meta"></p>
   <details id="about">
     <summary>How it was made</summary>
     <div>
-      <p class="about">A Canon EOS 200D on a small CNC machine photographed the card in 224 overlapping
-        positions, 10 focus heights at each. The heights were merged into one sharp photo per position,
-        brightness was evened out, dust specks were removed, and the photos were stitched together.</p>
+      <p class="about" id="about-text"></p>
       <p class="about"><a href="https://github.com/Cinderella-Man/boardscan">boardscan</a> (the code) ·
         <a href="https://github.com/Cinderella-Man/boardscan-images">boardscan-images</a> ·
-        <a href="https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-back-v2">full image, 582 MB</a></p>
+        <a id="full-link" href="https://github.com/Cinderella-Man/boardscan-images/releases">full image</a></p>
       <p class="lic">CC BY 4.0 · Kamil Skowron, boardscan-images</p>
     </div>
   </details>
@@ -153,30 +162,61 @@
 <div class="status glass" id="status">Loading…</div>
 <div class="toast glass" id="toast" hidden></div>
 
-<noscript><p style="padding:16px">This viewer needs JavaScript. A smaller copy of the image is at
-  <a href="preview.jpg">preview.jpg</a>.</p></noscript>
+<noscript><p style="padding:16px">This viewer needs JavaScript. Smaller copies of the images:
+  <a href="preview.jpg">the front</a>, <a href="preview-back.jpg">the back</a>.</p></noscript>
 
 <script>
 (() => {
-  const PX_PER_MM = 249.3;                     // camera calibration for this scan
-  const IMG_W = 52329, IMG_H = 30543;
-  // Named places, as rectangles in image pixels: [x, y, width, height].
-  const PLACES = [
-    ["PCIe edge connector", "the gold fingers that plug into the slot", [17440, 26160, 22680, 3200]],
-    ["Around the GPU", "decoupling capacitors behind the graphics chip", [20060, 10760, 6980, 6400]],
-    ["Tantalum capacitor C842", "330 µF, with its printed markings", [29070, 11190, 2470, 1600]],
-    ["Flash chip U3", "IS25WQ040, a 4 Mbit serial flash", [26890, 6250, 1745, 1455]],
-    ["Cooler screw", "one of the four around the GPU", [14680, 4940, 2470, 2470]],
-    ["Board lettering", "CAN ICES-3(B) / NMB-3(B)", [17880, 1160, 8140, 1455]],
-    ["Label and barcode", "the paper sticker with the part number", [1740, 6830, 3780, 13370]],
-    ["Manufacturing marks", "UL mark, board code and date", [31250, 23250, 2760, 2760]],
-  ];
+  const PX_PER_MM = 252.2;   // measured on both scans from the PCIe fingers' 1.00 mm pitch
+  // Each side: its tiles, texts and named places, as rectangles in image pixels: [x, y, width, height].
+  const SIDES = {
+    front: {
+      title: "Graphics card, front",
+      dzi: "tiles/front.dzi",
+      meta: "200 × 111 mm · 52,841 × 31,447 px · about 4 µm per pixel",
+      about: "Parts on this side stand up to 9.5 mm tall. A quick height map, made in live view, first " +
+        "decided how many focus heights each of the 224 camera positions needed: 2,893 photos instead of " +
+        "8,288. Each position's photos were merged into one sharp photo, and every tall part comes whole " +
+        "from one photo.",
+      release: ["graphics-card-front", "full image, 454 MB"],
+      places: [
+      ["Graphics chip", "NVIDIA GP106-090-A1 and its markings", [27601, 11921, 3308, 4829]],
+      ["Power stage", "R22 chokes and 1200 µF capacitors that feed the GPU", [14082, 5098, 6404, 16511]],
+      ["Choke L5 and capacitor C160", "the chokes stand about 8.5 mm tall", [14309, 11899, 5953, 3009]],
+      ["330 µF capacitors", "four of them, about 9 mm tall", [6683, 5299, 2910, 11348]],
+      ["Memory chip M4", "Samsung K4G80325FB, GDDR5", [38023, 12493, 4066, 3674]],
+      ["Power connector J10", "6-pin PCIe power, the tallest part, about 9.5 mm", [40812, 1137, 4211, 6075]],
+      ["Crystal Y1", "the clock crystal next to the GPU", [20829, 7653, 1843, 2333]],
+      ["Connector J12", "a small white header at the top edge", [35826, 1949, 3139, 2157]],
+      ["PCIe edge connector", "the gold fingers, front side", [12405, 27547, 21539, 2700]],
+      ],
+    },
+    back: {
+      title: "Graphics card, back",
+      dzi: "tiles/back.dzi",
+      meta: "200 × 111 mm · 52,961 × 31,637 px · about 4 µm per pixel",
+      about: "A Canon EOS 200D on a small CNC machine photographed the card in 224 overlapping positions, " +
+        "10 focus heights at each. The heights were merged into one sharp photo per position, brightness " +
+        "was evened out, dust specks were removed, and the photos were stitched together, with every part " +
+        "taller than 0.8 mm taken whole from one photo.",
+      release: ["graphics-card-back-v3", "full image, 530 MB"],
+      places: [
+      ["PCIe edge connector", "the gold fingers that plug into the slot", [17987, 26411, 22742, 3676]],
+      ["Around the GPU", "decoupling capacitors behind the graphics chip", [20283, 11290, 7113, 6545]],
+      ["Tantalum capacitor C842", "330 µF, with its printed markings", [29300, 11625, 2503, 1652]],
+      ["Flash chip U3", "IS25WQ040, a 4 Mbit serial flash", [27016, 6747, 1775, 1491]],
+      ["Cooler screw", "one of the four around the GPU", [14781, 5679, 2521, 2521]],
+      ["Board lettering", "CAN ICES-3(B) / NMB-3(B)", [17901, 1713, 8169, 1626]],
+      ["Label and barcode", "the paper sticker with the part number", [1884, 7813, 4060, 13446]],
+      ["Manufacturing marks", "UL mark, board code and date", [31733, 23630, 2817, 2817]],
+      ],
+    },
+  };
 
   const $ = id => document.getElementById(id);
   OpenSeadragon.setImageFormatsSupported({ webp: true });   // every current browser shows WebP
   const viewer = OpenSeadragon({
     id: "viewer",
-    tileSources: "tiles/card.dzi",
     showNavigationControl: false,
     showNavigator: !matchMedia("(max-width: 640px)").matches,   // phones: pinch and the Fit button instead
     navigatorPosition: "BOTTOM_LEFT",
@@ -212,11 +252,16 @@
   viewer.addHandler("animation", readout);
   viewer.addHandler("resize", readout);
 
-  // ---- link to the current view: #x=..&y=..&w=.. (centre and width in image pixels) ----
+  // ---- link to the current view: #side=..&x=..&y=..&w=.. (centre and width in image pixels) ----
+  let side = null;
   function viewToHash() {
     const b = vp().viewportToImageRectangle(vp().getBounds());
     const x = Math.round(b.x + b.width / 2), y = Math.round(b.y + b.height / 2), w = Math.round(b.width);
-    return `#x=${x}&y=${y}&w=${w}`;
+    return `#side=${side}&x=${x}&y=${y}&w=${w}`;
+  }
+  function sideOf(hash) {
+    const s = new URLSearchParams(hash.replace(/^#/, "")).get("side");
+    return SIDES[s] ? s : "front";
   }
   function hashToView(hash) {
     const p = new URLSearchParams(hash.replace(/^#/, ""));
@@ -226,21 +271,51 @@
     vp().fitBounds(vp().imageToViewportRectangle(x - w / 2, y - h / 2, w, h), true);
     return true;
   }
-  let settled = false;
+  let settled = false, wanted = "";
   viewer.addHandler("animation-finish", () => {
     readout();
     if (!settled) return;
     try { history.replaceState(null, "", viewToHash()); } catch (e) {}
   });
-  window.addEventListener("hashchange", () => hashToView(location.hash));
+  window.addEventListener("hashchange", () => {
+    if (sideOf(location.hash) !== side) show(sideOf(location.hash), location.hash);
+    else hashToView(location.hash);
+  });
 
   viewer.addHandler("open", () => {
-    hashToView(location.hash);
+    if (!hashToView(wanted)) vp().goHome(true);   // a new side starts on the whole card
     readout();
     setTimeout(() => (settled = true), 800);
   });
-  viewer.addHandler("tile-drawn", function once() { $("status").hidden = true; viewer.removeHandler("tile-drawn", once); });
-  viewer.addHandler("open-failed", () => { $("status").textContent = "The image tiles could not be loaded."; });
+  viewer.addHandler("open-failed", () => { $("status").hidden = false; $("status").textContent = "The image tiles could not be loaded."; });
+
+  // ---- showing one side ----
+  function show(s, hash) {
+    side = s;
+    const S = SIDES[s];
+    settled = false;
+    wanted = hash || "";
+    document.title = `${S.title} · boardscan`;
+    $("title").textContent = S.title;
+    $("meta").textContent = S.meta;
+    $("about-text").textContent = S.about;
+    $("full-link").href = `https://github.com/Cinderella-Man/boardscan-images/releases/tag/${S.release[0]}`;
+    $("full-link").textContent = S.release[1];
+    $("viewer").setAttribute("aria-label", `Zoomable scan of the ${s} of a graphics card`);
+    document.querySelectorAll(".sides button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.side === s)));
+    places(S.places);
+    $("status").textContent = "Loading…";
+    $("status").hidden = false;
+    viewer.addHandler("tile-drawn", function once() { $("status").hidden = true; viewer.removeHandler("tile-drawn", once); });
+    viewer.open(S.dzi);
+  }
+  document.querySelectorAll(".sides button").forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.side === side) return;
+      try { history.replaceState(null, "", `#side=${b.dataset.side}`); } catch (e) {}
+      show(b.dataset.side, "");
+    };
+  });
 
   // ---- controls ----
   const zoomBy = f => { vp().zoomBy(f); vp().applyConstraints(); };
@@ -269,8 +344,10 @@
   });
 
   // ---- places ----
+  function places(list_) {
   const list = $("place-list");
-  PLACES.forEach(([name, note, r]) => {
+  list.replaceChildren();
+  list_.forEach(([name, note, r]) => {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.type = "button";
@@ -285,6 +362,9 @@
     };
     li.appendChild(b); list.appendChild(li);
   });
+  }
+
+  show(sideOf(location.hash), location.hash);
 })();
 </script>
 </body>

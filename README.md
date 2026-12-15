@@ -1,21 +1,82 @@
 # boardscan-images
 
-Sample output from [boardscan](https://github.com/Cinderella-Man/boardscan): the back of a
+Sample output from [boardscan](https://github.com/Cinderella-Man/boardscan): both sides of a
 graphics card, photographed at about 4 µm per pixel with a Genmitsu 3030-PROVer MAX CNC and a
 Canon EOS 200D.
 
-![Preview of the full scan](preview.jpg)
+![The front of the card](front/preview.jpg)
 
-**[Explore the full scan in your browser](https://cinderella-man.github.io/boardscan-images/)**:
-zoom from the whole card down to single pixels, without downloading the 582 MB file. The viewer's
-source and how it's built are in [site/](site/).
+![The back of the card](preview.jpg)
 
-## v2 (2026-12-15)
+**[Explore both sides in your browser](https://cinderella-man.github.io/boardscan-images/)**:
+zoom from the whole card down to single pixels, without downloading the full images (454 and
+530 MB). The viewer's source and how it's built are in [site/](site/).
+
+## Front (2026-12-15)
+
+| File | Size | What it is |
+|---|---|---|
+| [graphics-card-front-full.jpg](https://github.com/Cinderella-Man/boardscan-images/releases/download/graphics-card-front/graphics-card-front-full.jpg) | 52,841 × 31,447 px, 454 MB | The component side at full resolution, attached to the [release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-front). |
+| [front/preview.jpg](front/preview.jpg) | 3,000 × 1,785 px | A smaller copy, with the bare bed around the card replaced by plain grey. The full image keeps the bed. |
+| [front/crops/gpu-marking-100pct.jpg](front/crops/gpu-marking-100pct.jpg) | 2,400 × 3,400 px | 100% crop of the graphics chip's markings, 9.6 × 13.6 mm of board. |
+| [front/crops/choke-l5-100pct.jpg](front/crops/choke-l5-100pct.jpg) | 3,200 × 2,600 px | 100% crop of an R22 choke, which stands about 8.5 mm tall. 12.8 × 10.4 mm of board. |
+| [front/crops/capacitor-1200uf-100pct.jpg](front/crops/capacitor-1200uf-100pct.jpg) | 2,600 × 2,600 px | 100% crop of a 1200 µF capacitor, 10.4 × 10.4 mm of board. |
+| [front/crops/capacitor-330uf-100pct.jpg](front/crops/capacitor-330uf-100pct.jpg) | 2,600 × 2,600 px | 100% crop of a 330 µF capacitor, about 9 mm tall. 10.4 × 10.4 mm of board. |
+| [front/crops/memory-chip-100pct.jpg](front/crops/memory-chip-100pct.jpg) | 3,400 × 2,800 px | 100% crop of a Samsung GDDR5 memory chip, 13.6 × 11.2 mm of board. |
+
+How it was made:
+
+- The same 200 × 111 mm of board as the back, in the same 16 × 14 grid of positions with 50%
+  overlap, with the same camera, lens and light: f/8, ISO 100, 0.3 s.
+- Parts on this side stand up to about 9.5 mm above the board: the power connector, with the
+  330 µF capacitors at about 9 mm and the chokes at about 8.5 mm. Photos 0.4 mm apart from the
+  board up to the tallest part, at every position, would have been 37 × 224 = 8,288 photos and
+  more than 8 hours of shooting.
+- So the camera first went up through the heights in live view at 120 positions, without taking
+  photos, and measured how sharp each 1 mm patch of the picture was at each height. The height
+  where a patch is sharpest is how high that part of the board is. From that height map, each
+  position got only the heights it needs: 2,893 photos, 3 to 35 per position.
+- At each position the photos were merged into one sharp photo with
+  [focus-stack](https://github.com/PetteriAimonen/focus-stack), then finished like the back
+  (see v2).
+- Stitched with [openflexure-stitching](https://gitlab.com/openflexure/openflexure-stitching)
+  0.3.1, then each pixel's photo chosen again. Merging a stack lines every photo up with the
+  lowest one, and that makes whatever is high up about 1% larger per mm of height, around the
+  middle of each photo. So two neighbouring photos see the top of an 8.5 mm choke up to 0.65 mm
+  apart, and a seam across it breaks it. Instead, every part more than 2.5 mm tall comes whole
+  from one photo, and the seams run on the board around it. 165 of the 169 such parts fit in one
+  photo. Choke L6 doesn't: the neighbouring photo is moved to line up the choke's top, and the
+  cut runs where the two agree. The power connector J10 keeps ordinary seams, because its legs
+  slope down to the board and no single shift fits them.
+- Turned by 1.07° so that the board's edges are square with the picture.
+- The height map took 43.5 minutes, shooting 2 h 56 min, merging 60 minutes, the per-photo
+  finishing about 90 minutes, stitching 8 minutes and choosing the seams 2 minutes. The crops
+  come from single positions and have no seams.
+
+## Back v3 (2026-12-15)
+
+| File | Size | What it is |
+|---|---|---|
+| [graphics-card-back-v3-full.jpg](https://github.com/Cinderella-Man/boardscan-images/releases/download/graphics-card-back-v3/graphics-card-back-v3-full.jpg) | 52,961 × 31,637 px, 530 MB | The whole card at full resolution, attached to the [release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-back-v3). |
+| [preview.jpg](preview.jpg) | 3,000 × 1,792 px | A smaller copy, with the bare bed around the card replaced by plain grey. The full image keeps the bed. |
+
+The same photos as v2, stitched again:
+
+- Merging the stacks makes what is high up slightly larger around the middle of each photo (see
+  the front), so in v2 a seam across one of the cooler screws or the 2 mm tantalum capacitors
+  broke it by 40 to 60 px. This side has no height map, so the heights came from the photos
+  themselves: for every two neighbouring photos, how far apart they see each spot of their
+  overlap. Every part 0.8 mm or more above the board now comes whole from one photo; 2,041 of
+  the 2,043 fit in one, and the other two are flat enough that their seams don't show.
+- Turned by 1.2° so that the board's edges are square with the picture.
+- The 100% crops under Back v2 come from single positions, so they are the same for v3.
+
+## Back v2 (2026-12-15)
 
 | File | Size | What it is |
 |---|---|---|
 | [graphics-card-back-v2-full.jpg](https://github.com/Cinderella-Man/boardscan-images/releases/download/graphics-card-back-v2/graphics-card-back-v2-full.jpg) | 52,329 × 30,543 px, 582 MB | The whole card at full resolution. It's attached to the [release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-back-v2), because GitHub doesn't accept files over 100 MB in a repo. |
-| [preview.jpg](preview.jpg) | 3,000 × 1,753 px | A smaller copy, with the bare bed around the card replaced by plain grey. The full image keeps the bed. |
+| [v2/preview.jpg](v2/preview.jpg) | 3,000 × 1,753 px | A smaller copy, with the bare bed around the card replaced by plain grey. The full image keeps the bed. |
 | [crops/tantalum-capacitor-100pct.jpg](crops/tantalum-capacitor-100pct.jpg) | 2,000 × 1,600 px | 100% crop, 8 × 6.4 mm of board. |
 | [crops/gpu-decoupling-caps-100pct.jpg](crops/gpu-decoupling-caps-100pct.jpg) | 2,400 × 1,600 px | 100% crop next to the GPU, 9.6 × 6.4 mm of board. |
 | [crops/pcie-connector-100pct.jpg](crops/pcie-connector-100pct.jpg) | 2,600 × 3,200 px | 100% crop of the PCIe connector with its coupling capacitors, 10.4 × 12.8 mm of board. |
@@ -38,7 +99,7 @@ How it was made:
 - Shooting took about 2.5 hours, merging 40 minutes, the per-photo finishing about 70 minutes
   and stitching 8 minutes.
 
-## v1 (2026-12-14)
+## Back v1 (2026-12-14)
 
 | File | Size | What it is |
 |---|---|---|
