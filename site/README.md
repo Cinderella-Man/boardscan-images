@@ -1,7 +1,7 @@
 # Zoomable viewer
 
 The source of <https://cinderella-man.github.io/boardscan-images/>: one HTML page that shows both
-sides of the card (v4) with [OpenSeadragon](https://openseadragon.github.io/),
+sides of the card (v5) with [OpenSeadragon](https://openseadragon.github.io/),
 with a switch between them. It runs entirely in the browser from static files. Each image is cut
 into Deep Zoom tiles, so a visitor only downloads the part on screen at the detail they're
 looking at.
@@ -12,8 +12,8 @@ The site is served from the `gh-pages` branch, which holds:
 
 ```
 index.html        this folder's index.html
-preview.jpg       the repository's v4/front-preview.jpg (used for link previews)
-preview-back.jpg  the repository's v4/back-preview.jpg
+preview.jpg       the repository's v5/front-preview.jpg (used for link previews)
+preview-back.jpg  the repository's v5/back-preview.jpg
 .nojekyll         tells GitHub Pages to serve the files as they are
 tiles/front.dzi   the front's tile pyramid, tiles/front_files/<level>/<column>_<row>.webp
 tiles/back.dzi    the back's, tiles/back_files/...
@@ -24,17 +24,17 @@ The tiles aren't on `main`, so a clone of `main` stays small.
 ## Making the tiles
 
 From the full images attached to the
-[graphics-card-v4](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-v4) release, with
+[graphics-card-v5](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-v5) release, with
 [libvips](https://www.libvips.org/) 8.15 or newer:
 
 ```bash
-vips dzsave graphics-card-front-v4-full.jpg tiles/front \
+vips dzsave graphics-card-front-v5-full.jpg tiles/front \
   --tile-size 510 --overlap 1 --suffix ".webp[Q=80,effort=4]"
-vips dzsave graphics-card-back-v4-full.jpg tiles/back \
+vips dzsave graphics-card-back-v5-full.jpg tiles/back \
   --tile-size 510 --overlap 1 --suffix ".webp[Q=80,effort=4]"
 ```
 
-That gives 8,628 tiles (204 MB) for the front and 8,784 (279 MB) for the back, 512 × 512 px
+That gives 8,628 tiles (232 MB) for the front and 8,784 (314 MB) for the back, 512 × 512 px
 with the overlap, in about 40 seconds each. At WebP quality 80 a full-resolution tile differs
 from the original by a PSNR of about 37.6 dB (measured on front v2), which isn't visible at normal
 viewing.
@@ -46,8 +46,8 @@ Build the branch in an empty folder outside the checkout, then push it:
 ```bash
 mkdir pages && cd pages && git init -b gh-pages
 cp ../boardscan-images/site/index.html .
-cp ../boardscan-images/v4/front-preview.jpg preview.jpg
-cp ../boardscan-images/v4/back-preview.jpg preview-back.jpg
+cp ../boardscan-images/v5/front-preview.jpg preview.jpg
+cp ../boardscan-images/v5/back-preview.jpg preview-back.jpg
 cp -r /path/to/tiles . && touch .nojekyll
 git add . && git commit -m "Zoomable viewer"
 git push -f https://github.com/Cinderella-Man/boardscan-images.git gh-pages

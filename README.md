@@ -4,13 +4,13 @@ Sample output from [boardscan](https://github.com/Cinderella-Man/boardscan): bot
 graphics card, photographed at about 4 µm per pixel with a Genmitsu 3030-PROVer MAX CNC and a
 Canon EOS 200D.
 
-![The front of the card](v4/front-preview.jpg)
+![The front of the card](v5/front-preview.jpg)
 
-![The back of the card](v4/back-preview.jpg)
+![The back of the card](v5/back-preview.jpg)
 
 **[Explore both sides in your browser](https://cinderella-man.github.io/boardscan-images/)**:
-zoom from the whole card down to single pixels, without downloading the full images (454 and
-531 MB). A click or tap on the picture hides everything over it, and another brings it back.
+zoom from the whole card down to single pixels, without downloading the full images (482 and
+563 MB). A click or tap on the picture hides everything over it, and another brings it back.
 The viewer's source and how it's built are in [site/](site/).
 
 ## The card in KiCad (2026-12-16)
@@ -24,6 +24,37 @@ board with both scans embedded is attached to the
 [release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-kicad).
 
 ![KiCad's 3D view of the board traced from the front](kicad/board-front.jpg)
+
+## v5, both sides (2026-12-16)
+
+One [release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-v5)
+with both sides.
+
+| File | Size | What it is |
+|---|---|---|
+| [graphics-card-front-v5-full.jpg](https://github.com/Cinderella-Man/boardscan-images/releases/download/graphics-card-v5/graphics-card-front-v5-full.jpg) | 52,839 × 31,447 px, 482 MB | The component side at full resolution. |
+| [graphics-card-back-v5-full.jpg](https://github.com/Cinderella-Man/boardscan-images/releases/download/graphics-card-v5/graphics-card-back-v5-full.jpg) | 52,961 × 31,637 px, 563 MB | The back at full resolution. |
+| [v5/front-preview.jpg](v5/front-preview.jpg) | 3,000 × 1,785 px | A smaller copy of the front, with the bare bed around the card replaced by plain grey. The full images keep the bed. |
+| [v5/back-preview.jpg](v5/back-preview.jpg) | 3,000 × 1,792 px | The same for the back. |
+
+v4 with every photo's off-axis softness taken out: the same photos, placement, photo for every
+pixel and seam blending.
+
+- The lens is sharpest in the middle of its frame. Each photo gives the stitch about the middle
+  half of its frame, and at the corners of that part fine detail kept only about 0.6 of the
+  centre's contrast, less along the radius than around it. So the stitched scan went sharp and
+  soft again in a grid of photo-sized cells, and a seam could show as a step in sharpness.
+- The loss was measured on the scans' own overlaps (every spot two neighbouring photos share is
+  the same board seen at two places in two frames), and each photo got it back before
+  stitching, frequency by frequency, only where there was detail above the noise, so flat
+  surfaces didn't get grainier. A correction fitted on one side evened out the other as well as
+  its own did.
+- In the stitched scans, detail 1,400 to 1,800 px from its photo's centre went from 0.77 to 1.00
+  of the centre's on the front and from 0.80 to 1.03 on the back. Grain on the flattest
+  surfaces changed by less than 5 %. The files are about 6 % larger for the finer detail.
+- Still there: the few spots taken from far off-centre (about 2 % of the card, mostly tall parts
+  kept whole) come out slightly over-sharpened, and the streaks on the bed along the left edge,
+  outside the board, are a little stronger.
 
 ## v4, both sides (2026-12-16)
 
