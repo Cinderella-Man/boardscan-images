@@ -12,6 +12,18 @@ Canon EOS 200D.
 zoom from the whole card down to single pixels, without downloading the full images (454 and
 530 MB). The viewer's source and how it's built are in [site/](site/).
 
+## The card in KiCad (2026-12-16)
+
+[kicad/](kicad/) has a KiCad 9 board and two first schematics traced from these two scans by
+boardscan's tools, with no hand tracing: the outline, holes and vias, all 1,379 parts as library
+footprints named after their printed designators, the copper seen on both outer layers, and the
+nets that can be seen. The parts come out well (pads on bare metal with a median score of 0.96);
+the nets are only small pieces, because copper pours don't show through black solder mask. The
+board with both scans embedded is attached to the
+[release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-kicad).
+
+![KiCad's 3D view of the board traced from the front](kicad/board-front.jpg)
+
 ## Front (2026-12-15)
 
 | File | Size | What it is |
