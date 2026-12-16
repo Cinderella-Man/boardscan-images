@@ -4,13 +4,14 @@ Sample output from [boardscan](https://github.com/Cinderella-Man/boardscan): bot
 graphics card, photographed at about 4 µm per pixel with a Genmitsu 3030-PROVer MAX CNC and a
 Canon EOS 200D.
 
-![The front of the card](front/preview.jpg)
+![The front of the card](v4/front-preview.jpg)
 
-![The back of the card](preview.jpg)
+![The back of the card](v4/back-preview.jpg)
 
 **[Explore both sides in your browser](https://cinderella-man.github.io/boardscan-images/)**:
 zoom from the whole card down to single pixels, without downloading the full images (454 and
-530 MB). The viewer's source and how it's built are in [site/](site/).
+531 MB). A click or tap on the picture hides everything over it, and another brings it back.
+The viewer's source and how it's built are in [site/](site/).
 
 ## The card in KiCad (2026-12-16)
 
@@ -23,6 +24,37 @@ board with both scans embedded is attached to the
 [release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-kicad).
 
 ![KiCad's 3D view of the board traced from the front](kicad/board-front.jpg)
+
+## v4, both sides (2026-12-16)
+
+From here on both sides share one version number, in one
+[release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-v4).
+
+| File | Size | What it is |
+|---|---|---|
+| [graphics-card-front-v4-full.jpg](https://github.com/Cinderella-Man/boardscan-images/releases/download/graphics-card-v4/graphics-card-front-v4-full.jpg) | 52,839 × 31,447 px, 454 MB | The component side at full resolution. |
+| [graphics-card-back-v4-full.jpg](https://github.com/Cinderella-Man/boardscan-images/releases/download/graphics-card-v4/graphics-card-back-v4-full.jpg) | 52,961 × 31,637 px, 531 MB | The back at full resolution. |
+| [v4/front-preview.jpg](v4/front-preview.jpg) | 3,000 × 1,785 px | A smaller copy of the front, with the bare bed around the card replaced by plain grey. The full images keep the bed. |
+| [v4/back-preview.jpg](v4/back-preview.jpg) | 3,000 × 1,792 px | The same for the back. |
+
+The same photos, the same placement and the same photo for every pixel as front v2 and back v3
+below. What changed is the brightness across the seams:
+
+- Each photo's brightness is evened out on its own, so where two photos met there was often a
+  small step in tone. On flat surfaces (the bare bed, the large plain areas of the board) it
+  showed as the rectangles of the photo grid. Now the broad brightness of neighbouring photos is
+  blended across each seam over about 0.5 mm. The fine detail still comes from a single photo,
+  so nothing doubles or blurs.
+- Measured on flat surfaces on both sides of every seam (at a quarter of the size), the median
+  step went from 3.3 to 1.4 grey levels out of 255 on the front, and from 3.2 to 1.4 on the back.
+  Two points the same distance apart away from any seam differ by 1.0. Steps of 4 or more went
+  from 43% to 19% of the seam spots on the front and from 41% to 18% on the back (8% and 10%
+  away from seams).
+- Still there: a faint band on the bed along the picture's left and right edges, where turning
+  the picture square leaves strips narrower than the blend; and the largest plain patches fade
+  into soft shading rather than vanishing.
+- The seams run where they did, so what is said about tall parts under front v2 and back v3
+  still holds. The 100% crops come from single positions and are the same.
 
 ## Front v2 (2026-12-16)
 

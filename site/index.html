@@ -112,6 +112,12 @@
     .places button { min-width: 0; }
     .places ol { max-height: 50vh; }
   }
+  /* A click or tap on the image hides everything drawn over it, and another brings it back
+     (on a phone the panels cover much of the picture). */
+  .info, .places, .tools, .readout, .navigator { transition: opacity 0.2s ease, visibility 0.2s; }
+  body.bare .info, body.bare .places, body.bare .tools, body.bare .readout, body.bare .navigator {
+    opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -132,6 +138,7 @@
       <p class="about"><a href="https://github.com/Cinderella-Man/boardscan">boardscan</a> (the code) ·
         <a href="https://github.com/Cinderella-Man/boardscan-images">boardscan-images</a> ·
         <a id="full-link" href="https://github.com/Cinderella-Man/boardscan-images/releases">full image</a></p>
+      <p class="lic">Click or tap the picture to hide everything over it, and again to bring it back (key H).</p>
       <p class="lic">CC BY 4.0 · Kamil Skowron, boardscan-images</p>
     </div>
   </details>
@@ -176,9 +183,9 @@
       meta: "200 × 111 mm · 52,839 × 31,447 px · about 4 µm per pixel",
       about: "Parts on this side stand up to 9.5 mm tall. A quick height map, made in live view, first " +
         "decided how many focus heights each of the 224 camera positions needed: 2,893 photos instead of " +
-        "8,288. Each position's photos were merged into one sharp photo, and every part about 1 mm tall or " +
-        "more comes whole from one photo (v2).",
-      release: ["graphics-card-front-v2", "full image, 454 MB"],
+        "8,288. Each position's photos were merged into one sharp photo, every part about 1 mm tall or " +
+        "more comes whole from one photo, and brightness runs smoothly across the seams (v4).",
+      release: ["graphics-card-v4", "full images, 454 and 531 MB"],
       places: [
       ["Graphics chip", "NVIDIA GP106-090-A1 and its markings", [27601, 11921, 3308, 4829]],
       ["Power stage", "R22 chokes and 1200 µF capacitors that feed the GPU", [14082, 5098, 6404, 16511]],
@@ -198,8 +205,8 @@
       about: "A Canon EOS 200D on a small CNC machine photographed the card in 224 overlapping positions, " +
         "10 focus heights at each. The heights were merged into one sharp photo per position, brightness " +
         "was evened out, dust specks were removed, and the photos were stitched together, with every part " +
-        "taller than 0.8 mm taken whole from one photo.",
-      release: ["graphics-card-back-v3", "full image, 530 MB"],
+        "taller than 0.8 mm taken whole from one photo and brightness running smoothly across the seams (v4).",
+      release: ["graphics-card-v4", "full images, 454 and 531 MB"],
       places: [
       ["PCIe edge connector", "the gold fingers that plug into the slot", [17987, 26411, 22742, 3676]],
       ["Around the GPU", "decoupling capacitors behind the graphics chip", [20283, 11290, 7113, 6545]],
@@ -341,7 +348,25 @@
     else if (e.key === "-" || e.key === "_") { zoomBy(0.5); e.preventDefault(); }
     else if (e.key === "0") { vp().goHome(); }
     else if (e.key === "1") { $("z11").click(); }
+    else if (e.key === "h" || e.key === "H") { toggleBare(); }
   });
+
+  // ---- a click or tap on the picture hides everything over it; the next one brings it back ----
+  // A double-tap zooms, so the toggle waits a moment and a second tap cancels it.
+  let bareTimer = null, hinted = false;
+  function toggleBare() {
+    const bare = document.body.classList.toggle("bare");
+    if (bare) $("places").open = false;
+    if (bare && !hinted) { hinted = true; toast(matchMedia("(pointer: coarse)").matches ? "Tap to show the controls" : "Click to show the controls"); }
+  }
+  viewer.addHandler("canvas-click", e => {
+    if (!e.quick) return;                                   // the end of a drag, not a click
+    clearTimeout(bareTimer);
+    bareTimer = setTimeout(toggleBare, 300);
+  });
+  viewer.addHandler("canvas-double-click", () => clearTimeout(bareTimer));
+  viewer.addHandler("canvas-drag", () => clearTimeout(bareTimer));
+  viewer.addHandler("canvas-pinch", () => clearTimeout(bareTimer));
 
   // ---- places ----
   function places(list_) {
