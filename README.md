@@ -24,6 +24,27 @@ board with both scans embedded is attached to the
 
 ![KiCad's 3D view of the board traced from the front](kicad/board-front.jpg)
 
+## Front v2 (2026-12-16)
+
+| File | Size | What it is |
+|---|---|---|
+| [graphics-card-front-v2-full.jpg](https://github.com/Cinderella-Man/boardscan-images/releases/download/graphics-card-front-v2/graphics-card-front-v2-full.jpg) | 52,839 × 31,447 px, 454 MB | The component side at full resolution, attached to the [release](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-front-v2). |
+
+The same photos and the same placement as the first version below, with each pixel's photo
+chosen again:
+
+- Merging a stack makes whatever stands above the board about 1% larger per mm of height,
+  around the middle of each photo (see below), so two neighbouring photos see a part about 1 mm
+  tall some 30 px apart. This side is crowded with such parts: memory chips, MOSFETs, small
+  transistors. The first version kept only parts taller than 2.5 mm whole; now every part from
+  about 1 mm up comes whole from one photo, found in the same height map (224 of the 232; the
+  graphics chip's 42 mm package is too big for one photo and keeps ordinary seams).
+- Measured along every seam (the two photos phase-correlated every 0.4 mm), the spots where
+  they disagree by 25 px or more went from 596 to 474, and by 50 px or more from 43 to 30.
+- Turned by 1.07° so that the board's edges are square with the picture.
+- The preview and the 100% crops under Front are the same for v2: the preview looks the same at
+  its size, and the crops come from single positions.
+
 ## Front (2026-12-15)
 
 | File | Size | What it is |

@@ -1,7 +1,7 @@
 # Zoomable viewer
 
 The source of <https://cinderella-man.github.io/boardscan-images/>: one HTML page that shows both
-sides of the card (the front and back v3) with [OpenSeadragon](https://openseadragon.github.io/),
+sides of the card (front v2 and back v3) with [OpenSeadragon](https://openseadragon.github.io/),
 with a switch between them. It runs entirely in the browser from static files. Each image is cut
 into Deep Zoom tiles, so a visitor only downloads the part on screen at the detail they're
 looking at.
@@ -24,12 +24,12 @@ The tiles aren't on `main`, so a clone of `main` stays small.
 ## Making the tiles
 
 From the full images attached to the
-[graphics-card-front](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-front) and
+[graphics-card-front-v2](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-front-v2) and
 [graphics-card-back-v3](https://github.com/Cinderella-Man/boardscan-images/releases/tag/graphics-card-back-v3) releases, with
 [libvips](https://www.libvips.org/) 8.15 or newer:
 
 ```bash
-vips dzsave graphics-card-front-full.jpg tiles/front \
+vips dzsave graphics-card-front-v2-full.jpg tiles/front \
   --tile-size 510 --overlap 1 --suffix ".webp[Q=80,effort=4]"
 vips dzsave graphics-card-back-v3-full.jpg tiles/back \
   --tile-size 510 --overlap 1 --suffix ".webp[Q=80,effort=4]"
