@@ -351,6 +351,7 @@
     else if (e.key === "0") { vp().goHome(); }
     else if (e.key === "1") { $("z11").click(); }
     else if (e.key === "h" || e.key === "H") { toggleBare(); }
+    else if (e.key === "3" && !e.ctrlKey && !e.metaKey && !e.altKey) { location.href = "3d.html" + viewToHash(); }   // the 3D view, same place
   });
 
   // ---- a click or tap on the picture hides everything over it; the next one brings it back ----

@@ -17,6 +17,9 @@ preview-back.jpg  the repository's v5/back-preview.jpg
 .nojekyll         tells GitHub Pages to serve the files as they are
 tiles/front.dzi   the front's tile pyramid, tiles/front_files/<level>/<column>_<row>.webp
 tiles/back.dzi    the back's, tiles/back_files/...
+3d.html           this folder's 3d.html, the 3D view
+3d/board.glb      the 3D model it shows (see below)
+preview-3d.jpg    a render of the model (used for the 3D page's link previews)
 ```
 
 The tiles aren't on `main`, so a clone of `main` stays small.
@@ -48,6 +51,8 @@ mkdir pages && cd pages && git init -b gh-pages
 cp ../boardscan-images/site/index.html .
 cp ../boardscan-images/v5/front-preview.jpg preview.jpg
 cp ../boardscan-images/v5/back-preview.jpg preview-back.jpg
+cp ../boardscan-images/site/3d.html . && mkdir 3d && cp /path/to/board.glb 3d/
+cp /path/to/preview-3d.jpg .
 cp -r /path/to/tiles . && touch .nojekyll
 git add . && git commit -m "Zoomable viewer"
 git push -f https://github.com/Cinderella-Man/boardscan-images.git gh-pages
@@ -76,3 +81,34 @@ In the repository settings, Pages is set to deploy from the `gh-pages` branch, f
   accepts WebP tiles.
 - To try it locally, serve the folder over HTTP (`python3 -m http.server`); browsers block
   tile requests from `file://` pages.
+
+## The 3D view
+
+`3d.html` shows both sides as one solid: the v5 scans as its colour, and its heights measured from
+the raw focus stacks. Every camera position was shot as a stack of photos 0.4 mm apart in height,
+each sharp in one thin slice, so the shot that is sharpest at a point tells how high that point
+is (depth from focus). The heights come from two estimates combined: focus-stack's own depth map
+(`--depthmap`) for the shapes, and, per pixel, the sharpest shot with a parabola through it and its
+two neighbours for the level (focus-stack's fit over every shot reads up to 0.3 mm low in tall
+stacks). Each photo's own offset and tilt are fitted out on the bare board, the board itself is
+flattened, and the result is a closed solid on the board outline: the top is 1.6 mm (assumed)
+plus the front's heights, the bottom the back's. Packaged parts come out within about 0.1 mm of
+their datasheet heights. The scripts are not in boardscan yet.
+
+- It is opened with the **3** key in the zoomable viewer (there is no button for it), which passes
+  the current view as `#side=…&x=…&y=…&w=…`; the 3D view looks at the same place from 35° off
+  vertical, and **2** or Esc goes back to the photo at the place the 3D view looks at. Front and
+  Back turn the card over (F and B), as the back was scanned.
+- `3d/board.glb`: 450,000 triangles, both textures 8192 px wide. The model as built (JPEG
+  textures, 33 MB) is compressed with [glTF Transform](https://gltf-transform.dev/) 4.5:
+
+  ```bash
+  gltf-transform webp board_full.glb tmp.glb --quality 80
+  gltf-transform meshopt tmp.glb board.glb --level high --quantize-position 16 \
+    --quantize-texcoord 16 --quantize-normal 10
+  ```
+
+  which gives 14 MB: 2.3 MB of geometry, 5.0 MB (front) and 6.8 MB (back) of WebP. The page loads
+  it with three.js 0.160's `GLTFLoader` and `MeshoptDecoder`.
+- It is a height map seen from each side, so there are no undercuts, and the sides of tall parts
+  show the top photo stretched down them.

@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Graphics Card in 3D · boardscan</title>
+<meta name="description" content="Both sides of a graphics card as one 3D model: the photo scans on a solid whose every height comes from the focus stacks.">
+<meta property="og:title" content="A graphics card in 3D, both sides">
+<meta property="og:description" content="The 4 µm photo scans of both sides on a solid whose heights were measured from the focus stacks, within about 0.1 mm.">
+<meta property="og:image" content="https://cinderella-man.github.io/boardscan-images/preview-3d.jpg">
+<meta name="theme-color" content="#0b0d0c">
+<!-- The 3D view of the card (open it from the zoomable viewer with the 3 key, or directly).
+     3d/board.glb is one glTF file: a closed solid on the board outline, top = 1.6 mm + the front's
+     heights, bottom = the back's, both scans as WebP textures, compressed with meshopt.
+     Heights are depth from focus: at every point, which shot of the focus stack was sharpest.
+     How it is made: README.md next to this file in the repository. -->
+<style>
+  :root {
+    --stage: #0b0d0c;
+    --glass: rgba(16, 19, 17, 0.78);
+    --glass-hi: rgba(36, 41, 38, 0.92);
+    --line: rgba(255, 255, 255, 0.14);
+    --ink: #eef0ec;
+    --muted: #a3aba4;
+    --gold: #e0b75e;
+    --focus: #7fb0ff;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+    --gap: max(12px, env(safe-area-inset-left, 0px));
+    color-scheme: dark;
+  }
+  html, body { margin: 0; height: 100%; background: var(--stage); color: var(--ink); font: 14px/1.45 var(--sans); overflow: hidden; }
+  a { color: var(--gold); text-underline-offset: 2px; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+  .info {
+    position: fixed; z-index: 5; top: max(12px, env(safe-area-inset-top, 0px)); left: var(--gap);
+    max-width: min(420px, calc(100vw - 2 * 12px)); padding: 12px 14px; display: grid; gap: 6px;
+  }
+  .info h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.005em; }
+  .info .meta { margin: 0; font: 12px/1.4 var(--mono); color: var(--muted); }
+  .info .about { margin: 0; color: var(--ink); font-size: 13px; }
+  .info .lic { margin: 0; font-size: 12px; color: var(--muted); }
+  .info details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; list-style: none; }
+  .info details summary::-webkit-details-marker { display: none; }
+  .info details summary::before { content: "+ "; font-family: var(--mono); }
+  .info details[open] summary::before { content: "− "; }
+  .info details[open] summary { margin-bottom: 6px; }
+  .info details > div { display: grid; gap: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; width: max-content; }
+  .seg button {
+    border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer;
+    font: 600 12.5px/1 var(--sans); padding: 8px 12px;
+  }
+  .seg button[aria-pressed="true"] { background: var(--glass-hi); color: var(--ink); }
+  .seg button:hover { color: var(--ink); }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .back2d { font-size: 12.5px; }
+
+  .tools {
+    position: fixed; z-index: 5; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
+    display: grid; gap: 2px; padding: 4px; justify-items: center;
+  }
+  .tools button {
+    width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px;
+    background: transparent; color: var(--ink); cursor: pointer; padding: 0; font: 600 12px/1 var(--mono);
+  }
+  .tools button:hover { background: var(--glass-hi); }
+  .tools button[aria-pressed="true"] { color: var(--gold); }
+  .tools svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tools hr { border: 0; height: 1px; width: 32px; background: var(--line); margin: 3px 0; }
+  .tools .lvl { font: 600 11px/1 var(--mono); color: var(--muted); text-align: center; padding: 4px 0 2px; }
+
+  .readout {
+    position: fixed; z-index: 5; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    padding: 8px 12px; font: 12px/1.5 var(--mono); color: var(--ink); min-width: 13ch;
+  }
+  .readout .k { color: var(--muted); }
+  .readout b { color: var(--gold); font-weight: 600; }
+
+  .status { position: fixed; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px; color: var(--muted); min-width: 220px; text-align: center; }
+  .status .meter { height: 3px; background: var(--line); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .status .meter i { display: block; height: 100%; width: 0; background: var(--gold); transition: width 0.2s; }
+  .toast { position: fixed; z-index: 6; left: 50%; bottom: 70px; transform: translateX(-50%); padding: 8px 14px; font-size: 13px; }
+
+  @media (max-width: 640px) {
+    .info { padding: 10px 12px; }
+    .info h1 { font-size: 15px; }
+    .tools { top: auto; bottom: 64px; transform: none; }
+  }
+  .info, .tools, .readout { transition: opacity 0.2s ease, visibility 0.2s; }
+  body.bare .info, body.bare .tools, body.bare .readout { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="3D model of a graphics card: drag to turn, scroll or pinch to zoom"></canvas>
+
+<section class="info glass" aria-label="About this model">
+  <h1>Graphics card in 3D</h1>
+  <div class="row">
+    <div class="seg" role="group" aria-label="Side of the card">
+      <button type="button" data-side="front" aria-pressed="true">Front</button>
+      <button type="button" data-side="back" aria-pressed="false">Back</button>
+    </div>
+    <a class="back2d" id="to2d" href="./">Back to the photo (2)</a>
+  </div>
+  <p class="meta">200.5 × 111.4 mm · 450,000 triangles · 14 MB</p>
+  <details>
+    <summary>How it was made</summary>
+    <div>
+      <p class="about">Every camera position on the CNC was shot as a focus stack: the camera rises 0.4 mm
+        between shots, and each shot is sharp in one thin slice. Which shot is sharpest at a point
+        tells how high that point is. Those heights, for both sides, make the solid; the two scans are
+        its colour. Packaged parts come out within about 0.1 mm of their datasheet heights. The board
+        is taken as 1.6 mm thick.</p>
+      <p class="about">It is a height map seen from above, so the sides of tall parts show the top photo
+        stretched down them.</p>
+      <p class="about"><a href="https://github.com/Cinderella-Man/boardscan">boardscan</a> (the code) ·
+        <a href="https://github.com/Cinderella-Man/boardscan-images">boardscan-images</a> ·
+        <a href="3d/board.glb">the model (glTF, 14 MB)</a></p>
+      <p class="lic">Drag to turn, right-drag or two fingers to move, scroll or pinch to zoom. Click a
+        point to read its height. Keys: F and B turn the card, 0 shows all of it, H hides the panels,
+        2 goes back to the photo at the same place.</p>
+      <p class="lic">CC BY 4.0 · Kamil Skowron, boardscan-images</p>
+    </div>
+  </details>
+</section>
+
+<nav class="tools glass" aria-label="View">
+  <button type="button" id="vfit" title="Whole card (0)" aria-label="Show the whole card"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button type="button" id="vtop" title="From above" aria-label="Look straight down"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M12 9v6M9 12h6"/></svg></button>
+  <button type="button" id="vedge" title="Edge-on" aria-label="Look along the board"><svg viewBox="0 0 24 24"><path d="M3 15h18M6 15v-4h3v4M13 15V9h4v6"/></svg></button>
+  <hr>
+  <div class="lvl" id="exag-v">×1</div>
+  <button type="button" id="exag" title="Exaggerate heights" aria-label="Exaggerate heights"><svg viewBox="0 0 24 24"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></button>
+  <button type="button" id="light" title="Shaded or photo colours" aria-label="Switch between shaded and photo colours" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg></button>
+</nav>
+
+<div class="readout glass" id="readout" aria-live="polite"><span class="k">Click to measure</span></div>
+<div class="status glass" id="status"><span id="status-text">Loading the model…</span><div class="meter"><i id="meter"></i></div></div>
+<div class="toast glass" id="toast" hidden></div>
+
+<noscript><p style="padding:16px">This 3D view needs JavaScript and WebGL. <a href="./">The zoomable photos</a> work without WebGL.</p></noscript>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const PX_PER_MM = 252.2;        // the scans' scale, as in the zoomable viewer
+const THICK = 1.6;              // mm, the board thickness the model uses
+// back scan mm -> front (board) mm, from register_sides.py (holes seen on both sides)
+const B2F = [[-0.9995911, 0.0012339, 209.511699], [0.0011426, 0.9981077, -0.6592332]];
+const TILT = THREE.MathUtils.degToRad(35);   // how far from straight down a linked view looks
+// a linked view stands back further than the 2D width alone asks, so parts up to 10 mm tall fit
+const LINK_K = 1.25, LINK_ADD = 0.012;
+const $ = id => document.getElementById(id);
+
+const canvas = $("stage");
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (e) {
+  $("status-text").textContent = "This 3D view needs WebGL, which this browser has turned off.";
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d0c);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x50555a, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-0.5, 1, -0.4);
+scene.add(sun);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.0005, 5);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.screenSpacePanning = true;
+controls.minDistance = 0.003;
+controls.maxDistance = 1.2;
+
+// card (rotated 180° about the board's y axis to show the back, as the back scan was taken)
+//  └ lift (heights exaggeration) └ the model, in metres, x = board x, y = up, z = board y
+const card = new THREE.Group(), lift = new THREE.Group();
+card.add(lift);
+scene.add(card);
+let model = null, centre = new THREE.Vector3(), size = new THREE.Vector3();
+let flipped = false, flipFrom = 0, flipTo = 0, flipT = 1;
+const lit = new Map(), flat = new Map();
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+
+// ---- board mm <-> world ----
+// (lift's world matrix already includes the card's turn)
+function boardToWorld(xmm, ymm, zmm) {
+  return lift.localToWorld(new THREE.Vector3(xmm / 1000, zmm / 1000, ymm / 1000));
+}
+function worldToBoard(p) {
+  const q = lift.worldToLocal(p.clone());
+  return [q.x * 1000, q.z * 1000, q.y * 1000];
+}
+function backToBoard(xb, yb) {
+  return [B2F[0][0] * xb + B2F[0][1] * yb + B2F[0][2], B2F[1][0] * xb + B2F[1][1] * yb + B2F[1][2]];
+}
+function boardToBack(x, y) {
+  const [a, b, c] = B2F[0], [d, e, f] = B2F[1], det = a * e - b * d;
+  const u = x - c, v = y - f;
+  return [(e * u - b * v) / det, (-d * u + a * v) / det];
+}
+function hfov() {
+  return 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+}
+
+// ---- views ----
+function setFlip(back, animate) {
+  flipped = back;
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.side === "back") === back)));
+  flipFrom = card.rotation.z;
+  flipTo = back ? Math.PI : 0;
+  flipT = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
+  if (flipT === 1) card.rotation.z = flipTo;
+  card.updateMatrixWorld(true);
+}
+function look(target, dist, dir) {
+  controls.target.copy(target);
+  camera.position.copy(target).addScaledVector(dir.normalize(), dist);
+  camera.lookAt(target);
+  controls.update();
+}
+function fitDist(widthMm, heightMm) {
+  const w = widthMm / 1000, h = (heightMm ?? widthMm / camera.aspect) / 1000;
+  return Math.max((w / 2) / Math.tan(hfov() / 2), (h / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+}
+function surfaceY() { return (flipped ? 0 : THICK); }
+function view(kind) {
+  if (!model) return;
+  const c = boardToWorld(centre.x * 1000, centre.z * 1000, surfaceY());
+  const W = size.x * 1000, H = size.z * 1000;
+  if (kind === "fit") look(c, fitDist(W * 1.08, H * 1.25) * 1.05, new THREE.Vector3(-0.32, 0.78, 0.55));
+  else if (kind === "top") look(c, fitDist(W * 1.08, H * 1.08), new THREE.Vector3(0, 1, 0.0001));
+  else if (kind === "edge") look(c, fitDist(W * 1.05, H * 0.6), new THREE.Vector3(0, 0.05, 1));
+}
+// #side=front|back&x=..&y=..&w=..: centre and width in that side's scan pixels (as in the zoomable viewer)
+function fromHash(hash) {
+  const p = new URLSearchParams(hash.replace(/^#/, ""));
+  const back = p.get("side") === "back";
+  setFlip(back, false);
+  const x = +p.get("x"), y = +p.get("y"), w = +p.get("w");
+  if (!p.has("x") || !isFinite(x) || !isFinite(y) || !(w > 0)) { view("fit"); return; }
+  let [bx, by] = [x / PX_PER_MM, y / PX_PER_MM];
+  if (back) [bx, by] = backToBoard(bx, by);
+  const t = boardToWorld(bx, by, surfaceY());
+  look(t, LINK_K * fitDist(w / PX_PER_MM) + LINK_ADD, new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT)));
+}
+function toHash() {
+  const [bx, by] = worldToBoard(controls.target);
+  const [sx, sy] = flipped ? boardToBack(bx, by) : [bx, by];
+  const d = Math.max(0.001, (camera.position.distanceTo(controls.target) - LINK_ADD) / LINK_K);
+  const wmm = 2 * d * Math.tan(hfov() / 2) * 1000;
+  const r = v => Math.round(v * PX_PER_MM);
+  return `#side=${flipped ? "back" : "front"}&x=${r(sx)}&y=${r(sy)}&w=${Math.max(200, r(wmm))}`;
+}
+function to2d() { location.href = "./" + toHash(); }
+$("to2d").addEventListener("click", e => { e.preventDefault(); to2d(); });
+
+// ---- loading ----
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+loader.load("3d/board.glb", gltf => {
+  model = gltf.scene;
+  lift.add(model);
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    if (m.map) m.map.anisotropy = aniso;
+    m.envMapIntensity = 0.6;
+    lit.set(o, m);
+    flat.set(o, new THREE.MeshBasicMaterial(m.map ? { map: m.map } : { color: m.color }));
+  });
+  new THREE.Box3().setFromObject(model).getSize(size);
+  new THREE.Box3().setFromObject(model).getCenter(centre);
+  // turn the card about its own middle
+  card.position.set(centre.x, 0.0008, 0);
+  lift.position.set(-centre.x, -0.0008, 0);
+  card.updateMatrixWorld(true);
+  $("status").hidden = true;
+  fromHash(location.hash);
+  window.__ready = true;
+}, ev => {
+  if (ev.lengthComputable) {
+    $("meter").style.width = (100 * ev.loaded / ev.total).toFixed(0) + "%";
+    $("status-text").textContent = `Loading the model… ${(ev.loaded / 1e6).toFixed(0)} of ${(ev.total / 1e6).toFixed(0)} MB`;
+  }
+}, err => {
+  $("status-text").textContent = "The model could not be loaded. Reload the page to try again.";
+  console.error(err);
+});
+
+// ---- controls ----
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  const back = b.dataset.side === "back";
+  if (back !== flipped) setFlip(back, true);
+}));
+$("vfit").onclick = () => view("fit");
+$("vtop").onclick = () => view("top");
+$("vedge").onclick = () => view("edge");
+const EXAG = [1, 2, 3];
+let exag = 0;
+$("exag").onclick = () => {
+  exag = (exag + 1) % EXAG.length;
+  lift.scale.y = EXAG[exag];
+  card.updateMatrixWorld(true);
+  $("exag-v").textContent = "×" + EXAG[exag];
+  marker.visible = false;
+};
+let photo = false;
+$("light").onclick = () => {
+  photo = !photo;
+  $("light").setAttribute("aria-pressed", String(photo));
+  if (model) model.traverse(o => { if (o.isMesh) o.material = (photo ? flat : lit).get(o); });
+};
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800); }
+function toggleBare() {
+  const bare = document.body.classList.toggle("bare");
+  if (bare && !toggleBare.hinted) { toggleBare.hinted = true; toast("Press H to show the panels"); }
+}
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "2" || k === "escape") to2d();
+  else if (k === "0") view("fit");
+  else if (k === "f") setFlip(false, true);
+  else if (k === "b") setFlip(true, true);
+  else if (k === "h") toggleBare();
+});
+
+// ---- click to measure ----
+const ray = new THREE.Raycaster();
+const marker = new THREE.Mesh(new THREE.SphereGeometry(0.00035, 16, 12), new THREE.MeshBasicMaterial({ color: 0xe0b75e, depthTest: false }));
+marker.renderOrder = 10;
+marker.visible = false;
+scene.add(marker);
+let down = null;
+canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener("pointerup", e => {
+  if (!model || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  const hit = ray.intersectObject(model, true)[0];
+  if (!hit) { marker.visible = false; $("readout").innerHTML = '<span class="k">Click to measure</span>'; return; }
+  marker.position.copy(hit.point);
+  marker.visible = true;
+  const [bx, by, bz] = worldToBoard(hit.point);
+  const onFront = bz >= THICK - 0.01, onBack = bz <= 0.01;
+  const [sx, sy] = onBack ? boardToBack(bx, by) : [bx, by];
+  const h = onFront ? bz - THICK : onBack ? -bz : null;
+  $("readout").innerHTML =
+    `<div><span class="k">${onFront ? "front" : onBack ? "back" : "edge"} </span>${sx.toFixed(1)}, ${sy.toFixed(1)} mm</div>` +
+    `<div><span class="k">height </span>${h === null ? "–" : "<b>" + h.toFixed(2) + " mm</b>"}</div>`;
+});
+
+// ---- frame loop: the card's turn, then the camera ----
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (flipT < 1) {
+    flipT = Math.min(1, flipT + dt / 0.9);
+    const s = flipT * flipT * (3 - 2 * flipT);
+    card.rotation.z = flipFrom + (flipTo - flipFrom) * s;
+    card.updateMatrixWorld(true);
+    marker.visible = false;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+// test hooks (headless screenshots): camera at board mm (x, y, z) looking at (tx, ty, tz); the 2D link
+window.__toHash = toHash;
+window.__look = (x, y, z, tx, ty, tz) => {
+  look(boardToWorld(tx, ty, tz), 0, new THREE.Vector3(0, 1, 0));
+  camera.position.copy(boardToWorld(x, y, z));
+  camera.lookAt(controls.target);
+  controls.update();
+};
+</script>
+</body>
+</html>
