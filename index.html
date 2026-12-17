@@ -354,6 +354,14 @@
     else if (e.key === "3" && !e.ctrlKey && !e.metaKey && !e.altKey) { location.href = "3d.html" + viewToHash(); }   // the 3D view, same place
   });
 
+  // ---- a hidden way into the 3D view without a keyboard: three quick taps on the scale bar ----
+  let taps = [];
+  document.querySelector(".readout").addEventListener("pointerup", () => {
+    const now = performance.now();
+    taps = taps.filter(t => now - t < 900).concat(now);
+    if (taps.length >= 3) location.href = "3d.html" + viewToHash();
+  });
+
   // ---- a click or tap on the picture hides everything over it; the next one brings it back ----
   // A double-tap zooms, so the toggle waits a moment and a second tap cancels it.
   let bareTimer = null, hinted = false;
