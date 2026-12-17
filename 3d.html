@@ -72,6 +72,10 @@
   .tools svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .tools hr { border: 0; height: 1px; width: 32px; background: var(--line); margin: 3px 0; }
   .tools .lvl { font: 600 11px/1 var(--mono); color: var(--muted); text-align: center; padding: 4px 0 2px; }
+  .tools .hd { opacity: 0.45; }
+  .tools .hd.on { color: var(--gold); opacity: 1; }
+  .tools .hd.busy { animation: pulse 0.9s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: 0.35; } to { opacity: 1; } }
 
   .readout {
     position: fixed; z-index: 5; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
@@ -107,22 +111,27 @@
     </div>
     <a class="back2d" id="to2d" href="./">Back to the photo (2)</a>
   </div>
-  <p class="meta">200.5 × 111.4 mm · 450,000 triangles · 14 MB</p>
+  <p class="meta">200.5 × 111.4 mm · 86 parts as solids · 14 MB</p>
   <details>
     <summary>How it was made</summary>
     <div>
       <p class="about">Every camera position on the CNC was shot as a focus stack: the camera rises 0.4 mm
         between shots, and each shot is sharp in one thin slice. Which shot is sharpest at a point
         tells how high that point is. Those heights, for both sides, make the solid; the two scans are
-        its colour. Packaged parts come out within about 0.1 mm of their datasheet heights. The board
-        is taken as 1.6 mm thick.</p>
-      <p class="about">It is a height map seen from above, so the sides of tall parts show the top photo
-        stretched down them.</p>
+        its colour. Packaged parts come out within about 0.1 mm of their datasheet heights, and on the
+        back within 0.1 mm of a second, independent measurement (how far neighbouring photos see a part
+        shifted). The board is taken as 1.6 mm thick.</p>
+      <p class="about">Capacitors, chokes and chips (86 of them) are solids: their outline and height come
+        from the height map, their top is the photo and their sides take the top's colour. The rest is
+        the height map itself, so low parts and connectors show the top photo stretched down their
+        sides. Close up, the zoomable viewer's tiles load for what is on screen, up to the scans' full
+        252 px per mm.</p>
       <p class="about"><a href="https://github.com/Cinderella-Man/boardscan">boardscan</a> (the code) ·
         <a href="https://github.com/Cinderella-Man/boardscan-images">boardscan-images</a> ·
         <a href="3d/board.glb">the model (glTF, 14 MB)</a></p>
-      <p class="lic">Drag to turn, right-drag or two fingers to move, scroll or pinch to zoom. Click a
-        point to read its height. Keys: F and B turn the card, 0 shows all of it, H hides the panels,
+      <p class="lic">Drag to turn, right-drag or two fingers to move, scroll or pinch to zoom. Close
+        up, the full-resolution photo loads for what is on screen (HD lights up). Click a point to
+        read its height. Keys: F and B turn the card, 0 shows all of it, H hides the panels,
         2 goes back to the photo at the same place.</p>
       <p class="lic">CC BY 4.0 · Kamil Skowron, boardscan-images</p>
     </div>
@@ -133,6 +142,8 @@
   <button type="button" id="vfit" title="Whole card (0)" aria-label="Show the whole card"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
   <button type="button" id="vtop" title="From above" aria-label="Look straight down"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M12 9v6M9 12h6"/></svg></button>
   <button type="button" id="vedge" title="Edge-on" aria-label="Look along the board"><svg viewBox="0 0 24 24"><path d="M3 15h18M6 15v-4h3v4M13 15V9h4v6"/></svg></button>
+  <hr>
+  <div class="lvl hd" id="hd" title="Full-resolution photo in view (it loads when you come close)">HD</div>
   <hr>
   <div class="lvl" id="exag-v">×1</div>
   <button type="button" id="exag" title="Exaggerate heights" aria-label="Exaggerate heights"><svg viewBox="0 0 24 24"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></button>
@@ -197,7 +208,7 @@ const card = new THREE.Group(), lift = new THREE.Group();
 card.add(lift);
 scene.add(card);
 let model = null, centre = new THREE.Vector3(), size = new THREE.Vector3();
-let flipped = false, flipFrom = 0, flipTo = 0, flipT = 1;
+let flipped = false, flipFrom = 0, flipTo = 0, flipT = 1, flipStart = 0;
 const lit = new Map(), flat = new Map();
 
 function resize() {
@@ -206,7 +217,7 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-addEventListener("resize", resize);
+addEventListener("resize", () => { resize(); if (typeof detail !== "undefined") detail.schedule(); });
 resize();
 
 // ---- board mm <-> world ----
@@ -237,7 +248,8 @@ function setFlip(back, animate) {
   flipFrom = card.rotation.z;
   flipTo = back ? Math.PI : 0;
   flipT = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
-  if (flipT === 1) card.rotation.z = flipTo;
+  flipStart = performance.now();
+  if (flipT === 1) { card.rotation.z = flipTo; detail.schedule(); }
   card.updateMatrixWorld(true);
 }
 function look(target, dist, dir) {
@@ -282,6 +294,147 @@ function toHash() {
 function to2d() { location.href = "./" + toHash(); }
 $("to2d").addEventListener("click", e => { e.preventDefault(); to2d(); });
 
+// ---- full detail: the zoomable viewer's tiles, streamed in where the camera looks ----
+// The model's own textures are 8192 px wide (about 40 px per mm). Closer than that, the tiles of
+// the zoomable viewer (tiles/<side>.dzi: the same squared scans, up to 252.2 px per mm) that are
+// on screen are drawn into one canvas at the detail the screen can show, and the shader takes
+// the colour from it inside that rectangle, fading out at its edge.
+const TEX_BOX = {     // side mm that the model's textures cover (tex.py's tex.json)
+  front: [2.759662, 4.964220, 206.284756, 119.395044],
+  back: [3.061005, 5.574835, 206.760569, 120.124615],
+};
+const TILES = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  ? "https://cinderella-man.github.io/boardscan-images/tiles/" : "tiles/";
+const detail = (() => {
+  const N = Math.min(4096, renderer.capabilities.maxTextureSize);
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = N;
+  const g = cv.getContext("2d");
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;                       // canvas row 0 = top, like the glTF textures
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const mk = () => ({ uDetailMap: { value: tex }, uDetailRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+                      uDetailFill: { value: new THREE.Vector2(1, 1) }, uDetailOn: { value: 0 } });
+  const U = { front: mk(), back: mk() };
+  const dzi = {}, cache = new Map();
+  let gen = 0, timer = 0, current = "";
+
+  function info(side) {
+    dzi[side] ??= fetch(TILES + side + ".dzi").then(r => r.text()).then(t => {
+      const x = new DOMParser().parseFromString(t, "text/xml");
+      const im = x.getElementsByTagName("Image")[0], sz = x.getElementsByTagName("Size")[0];
+      const W = +sz.getAttribute("Width"), H = +sz.getAttribute("Height");
+      return { W, H, T: +im.getAttribute("TileSize"), ov: +im.getAttribute("Overlap"),
+               fmt: im.getAttribute("Format"), max: Math.ceil(Math.log2(Math.max(W, H))) };
+    });
+    return dzi[side];
+  }
+  function tile(side, l, c, r, D) {
+    const url = `${TILES}${side}_files/${l}/${c}_${r}.${D.fmt}`;
+    if (!cache.has(url)) {
+      cache.set(url, new Promise(res => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => res(im);
+        im.onerror = () => res(null);
+        im.src = url;
+      }));
+      if (cache.size > 400) cache.delete(cache.keys().next().value);
+    }
+    return cache.get(url).then(img => ({ img, c, r }));
+  }
+  function attach(mat, side) {
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U[side]);
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform sampler2D uDetailMap; uniform vec4 uDetailRect; uniform vec2 uDetailFill; uniform float uDetailOn;")
+        .replace("#include <map_fragment>", `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  vec2 dUv = ( vMapUv - uDetailRect.xy ) / uDetailRect.zw;
+  vec4 dCol = texture2D( uDetailMap, clamp( dUv, 0.0, 1.0 ) * uDetailFill );
+  vec2 dE = min( dUv, 1.0 - dUv );
+  sampledDiffuseColor = mix( sampledDiffuseColor, dCol, uDetailOn * smoothstep( 0.0, 0.04, min( dE.x, dE.y ) ) );
+  diffuseColor *= sampledDiffuseColor;
+#endif`);
+    };
+    mat.customProgramCacheKey = () => "detail-" + side + "-" + mat.type;
+    mat.needsUpdate = true;
+  }
+  function show(on, busy) {
+    $("hd").classList.toggle("on", on);
+    $("hd").classList.toggle("busy", !!busy);
+  }
+  function off() {
+    U.front.uDetailOn.value = U.back.uDetailOn.value = 0;
+    current = "";
+    show(false);
+  }
+  async function update() {
+    if (!model) return;
+    const my = ++gen;
+    // the side that faces the camera, and its surface as a plane
+    const nF = new THREE.Vector3(0, 1, 0).applyQuaternion(card.quaternion);
+    const mid = boardToWorld(centre.x * 1000, centre.z * 1000, THICK / 2);
+    const side = camera.position.clone().sub(mid).dot(nF) > 0 ? "front" : "back";
+    const zmm = side === "front" ? THICK : 0;
+    const plane = new THREE.Plane().setFromCoplanarPoints(boardToWorld(0, 0, zmm), boardToWorld(0, 100, zmm), boardToWorld(100, 0, zmm));
+    // how many screen px one mm takes where the camera looks
+    const dist = camera.position.distanceTo(controls.target);
+    const ppm = innerHeight * renderer.getPixelRatio() / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1000);
+    if (ppm < 32) { off(); return; }                       // the model's own 40 px/mm is enough
+    // what of that side is on screen (side mm)
+    const xs = [], ys = [], rc = new THREE.Raycaster(), hit = new THREE.Vector3();
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+      rc.setFromCamera(new THREE.Vector2(i / 4 - 1, j / 4 - 1), camera);
+      if (!rc.ray.intersectPlane(plane, hit)) continue;
+      let [bx, by] = worldToBoard(hit);
+      if (side === "back") [bx, by] = boardToBack(bx, by);
+      xs.push(bx); ys.push(by);
+    }
+    if (!xs.length) { off(); return; }
+    const D = await info(side);
+    if (my !== gen) return;
+    // the coarsest tile level that still gives the screen's px per mm (full resolution at most)
+    let l = D.max;
+    while (l > 0 && PX_PER_MM / 2 ** (D.max - l + 1) >= ppm) l--;
+    const k = PX_PER_MM / 2 ** (D.max - l);                 // level px per side mm
+    let [tx, ty] = worldToBoard(controls.target);
+    if (side === "back") [tx, ty] = boardToBack(tx, ty);
+    const half = (N - 2 * D.T) / k / 2;                     // keep it within the canvas once snapped to tiles
+    const x0 = Math.max(Math.min(...xs), tx - half), x1 = Math.min(Math.max(...xs), tx + half);
+    const y0 = Math.max(Math.min(...ys), ty - half), y1 = Math.min(Math.max(...ys), ty + half);
+    const LW = Math.ceil(D.W / 2 ** (D.max - l)), LH = Math.ceil(D.H / 2 ** (D.max - l));
+    const c0 = Math.max(0, Math.floor(x0 * k / D.T)), c1 = Math.min(Math.ceil(LW / D.T) - 1, Math.floor(x1 * k / D.T));
+    const r0 = Math.max(0, Math.floor(y0 * k / D.T)), r1 = Math.min(Math.ceil(LH / D.T) - 1, Math.floor(y1 * k / D.T));
+    if (c1 < c0 || r1 < r0) { off(); return; }
+    const key = `${side}/${l}/${c0},${r0},${c1},${r1}`;
+    if (key === current) return;
+    show($("hd").classList.contains("on"), true);
+    const jobs = [];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) jobs.push(tile(side, l, c, r, D));
+    const imgs = await Promise.all(jobs);
+    if (my !== gen) return;
+    const px0 = c0 * D.T, py0 = r0 * D.T;
+    const px1 = Math.min(LW, (c1 + 1) * D.T), py1 = Math.min(LH, (r1 + 1) * D.T);
+    g.clearRect(0, 0, N, N);
+    for (const { img, c, r } of imgs) {
+      if (img) g.drawImage(img, c * D.T - (c > 0 ? D.ov : 0) - px0, r * D.T - (r > 0 ? D.ov : 0) - py0);
+    }
+    tex.needsUpdate = true;
+    const [bx0, by0, bx1, by1] = TEX_BOX[side];
+    U[side].uDetailRect.value.set((px0 / k - bx0) / (bx1 - bx0), (py0 / k - by0) / (by1 - by0),
+                                  (px1 - px0) / k / (bx1 - bx0), (py1 - py0) / k / (by1 - by0));
+    U[side].uDetailFill.value.set((px1 - px0) / N, (py1 - py0) / N);
+    U.front.uDetailOn.value = side === "front" ? 1 : 0;
+    U.back.uDetailOn.value = side === "back" ? 1 : 0;
+    current = key;
+    show(true, false);
+    window.__detail = { side, level: l, pxPerMm: +k.toFixed(1), tiles: imgs.length, missing: imgs.filter(t => !t.img).length };
+  }
+  return { attach, schedule() { clearTimeout(timer); timer = setTimeout(update, 300); }, update };
+})();
+
 // ---- loading ----
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.load("3d/board.glb", gltf => {
@@ -294,7 +447,8 @@ loader.load("3d/board.glb", gltf => {
     if (m.map) m.map.anisotropy = aniso;
     m.envMapIntensity = 0.6;
     lit.set(o, m);
-    flat.set(o, new THREE.MeshBasicMaterial(m.map ? { map: m.map } : { color: m.color }));
+    flat.set(o, new THREE.MeshBasicMaterial(m.map ? { map: m.map } : { color: m.color, vertexColors: m.vertexColors }));
+    if (m.name === "front" || m.name === "back") { detail.attach(m, m.name); detail.attach(flat.get(o), m.name); }
   });
   new THREE.Box3().setFromObject(model).getSize(size);
   new THREE.Box3().setFromObject(model).getCenter(centre);
@@ -304,6 +458,8 @@ loader.load("3d/board.glb", gltf => {
   card.updateMatrixWorld(true);
   $("status").hidden = true;
   fromHash(location.hash);
+  controls.addEventListener("change", detail.schedule);
+  detail.schedule();
   window.__ready = true;
 }, ev => {
   if (ev.lengthComputable) {
@@ -378,16 +534,14 @@ canvas.addEventListener("pointerup", e => {
 });
 
 // ---- frame loop: the card's turn, then the camera ----
-let last = performance.now();
 renderer.setAnimationLoop(now => {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
   if (flipT < 1) {
-    flipT = Math.min(1, flipT + dt / 0.9);
+    flipT = Math.min(1, (performance.now() - flipStart) / 900);     // by the clock, whatever the frame rate
     const s = flipT * flipT * (3 - 2 * flipT);
     card.rotation.z = flipFrom + (flipTo - flipFrom) * s;
     card.updateMatrixWorld(true);
     marker.visible = false;
+    if (flipT === 1) detail.schedule();
   }
   controls.update();
   renderer.render(scene, camera);
