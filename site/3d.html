@@ -84,6 +84,7 @@
   .readout .k { color: var(--muted); }
   .readout b { color: var(--gold); font-weight: 600; }
 
+  #poster { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; object-fit: cover; opacity: 0.45; filter: blur(2px); pointer-events: none; }
   .status { position: fixed; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px; color: var(--muted); min-width: 220px; text-align: center; }
   .status .meter { height: 3px; background: var(--line); border-radius: 2px; margin-top: 8px; overflow: hidden; }
   .status .meter i { display: block; height: 100%; width: 0; background: var(--gold); transition: width 0.2s; }
@@ -111,7 +112,7 @@
     </div>
     <a class="back2d" id="to2d" href="./">Back to the photo (2)</a>
   </div>
-  <p class="meta">200.5 × 111.4 mm · 86 parts as solids · 14 MB</p>
+  <p class="meta">200.5 × 111.4 mm · 896 parts as solids · 18.2 MB (6.6 on phones)</p>
   <details>
     <summary>How it was made</summary>
     <div>
@@ -121,14 +122,15 @@
         its colour. Packaged parts come out within about 0.1 mm of their datasheet heights, and on the
         back within 0.1 mm of a second, independent measurement (how far neighbouring photos see a part
         shifted). The board is taken as 1.6 mm thick.</p>
-      <p class="about">Capacitors, chokes and chips (86 of them) are solids: their outline and height come
-        from the height map, their top is the photo and their sides take the top's colour. The rest is
-        the height map itself, so low parts and connectors show the top photo stretched down their
-        sides. Close up, the zoomable viewer's tiles load for what is on screen, up to the scans' full
-        252 px per mm.</p>
+      <p class="about">Every recognised part, 896 of them, is a solid: resistors and capacitors as boxes of
+        their package size with metal end caps, cans as cylinders, chokes and chips as rounded boxes,
+        the pin header and the GPU in steps, the power connector as its housing and its bent pins, and
+        the through-hole solder joints the depth sees as domes with the pin in them. Outlines and heights come from the height map, the top is
+        the photo and the sides take the top's colour. The rest is the height map itself. Close up, the
+        zoomable viewer's tiles load for what is on screen, up to the scans' full 252 px per mm.</p>
       <p class="about"><a href="https://github.com/Cinderella-Man/boardscan">boardscan</a> (the code) ·
         <a href="https://github.com/Cinderella-Man/boardscan-images">boardscan-images</a> ·
-        <a href="3d/board.glb">the model (glTF, 14 MB)</a></p>
+        <a href="3d/board.glb">the model (glTF, 18.2 MB)</a></p>
       <p class="lic">Drag to turn, right-drag or two fingers to move, scroll or pinch to zoom. Close
         up, the full-resolution photo loads for what is on screen (HD lights up). Click a point to
         read its height. Keys: F and B turn the card, 0 shows all of it, H hides the panels,
@@ -151,6 +153,7 @@
 </nav>
 
 <div class="readout glass" id="readout" aria-live="polite"><span class="k">Click to measure</span></div>
+<img id="poster" src="preview-3d.jpg" alt="">
 <div class="status glass" id="status"><span id="status-text">Loading the model…</span><div class="meter"><i id="meter"></i></div></div>
 <div class="toast glass" id="toast" hidden></div>
 
@@ -187,13 +190,25 @@ try {
   throw e;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// phones and small screens: a lighter model with 4096 px textures (6.6 MB instead of 18.2), smaller
+// shadow map and detail canvas; 8192 px textures can use up a phone's GPU memory
+const SMALL = matchMedia("(pointer: coarse)").matches || Math.min(innerWidth, innerHeight) < 600 ||
+  renderer.capabilities.maxTextureSize < 8192;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0d0c);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x50555a, 0.9));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x50555a, 0.5));
+// the main light casts soft shadows over the whole board (placed on it once the model is in)
+const sun = new THREE.DirectionalLight(0xffffff, 2.7);
 sun.position.set(-0.5, 1, -0.4);
-scene.add(sun);
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(Math.min(SMALL ? 2048 : 4096, renderer.capabilities.maxTextureSize));
+sun.shadow.bias = -0.00015;
+sun.shadow.normalBias = 0.00008;
+sun.shadow.radius = 3;
+scene.add(sun, sun.target);
 const camera = new THREE.PerspectiveCamera(35, 1, 0.0005, 5);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -306,7 +321,7 @@ const TEX_BOX = {     // side mm that the model's textures cover (tex.py's tex.j
 const TILES = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? "https://cinderella-man.github.io/boardscan-images/tiles/" : "tiles/";
 const detail = (() => {
-  const N = Math.min(4096, renderer.capabilities.maxTextureSize);
+  const N = Math.min(SMALL ? 2048 : 4096, renderer.capabilities.maxTextureSize);
   const cv = document.createElement("canvas");
   cv.width = cv.height = N;
   const g = cv.getContext("2d");
@@ -315,7 +330,7 @@ const detail = (() => {
   tex.flipY = false;                       // canvas row 0 = top, like the glTF textures
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const mk = () => ({ uDetailMap: { value: tex }, uDetailRect: { value: new THREE.Vector4(0, 0, 1, 1) },
-                      uDetailFill: { value: new THREE.Vector2(1, 1) }, uDetailOn: { value: 0 } });
+                      uDetailFill: { value: new THREE.Vector2(1, 1) }, uDetailOn: { value: 0 }, uIrr: { value: 0.22 } });
   const U = { front: mk(), back: mk() };
   const dzi = {}, cache = new Map();
   let gen = 0, timer = 0, current = "";
@@ -348,7 +363,10 @@ const detail = (() => {
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U[side]);
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D uDetailMap; uniform vec4 uDetailRect; uniform vec2 uDetailFill; uniform float uDetailOn;")
+        .replace("#include <common>", "#include <common>\nuniform sampler2D uDetailMap; uniform vec4 uDetailRect; uniform vec2 uDetailFill; uniform float uDetailOn; uniform float uIrr;")
+        // full reflections for the metal (solder, gold, copper) but little diffuse light from the
+        // environment, so the sun's shadows still show
+        .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\niblIrradiance *= uIrr;")
         .replace("#include <map_fragment>", `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv );
   vec2 dUv = ( vMapUv - uDetailRect.xy ) / uDetailRect.zw;
@@ -437,15 +455,18 @@ const detail = (() => {
 
 // ---- loading ----
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-loader.load("3d/board.glb", gltf => {
+loader.load(SMALL ? "3d/board_4k.glb" : "3d/board.glb", gltf => {
   model = gltf.scene;
   lift.add(model);
   const aniso = renderer.capabilities.getMaxAnisotropy();
   model.traverse(o => {
     if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
     const m = o.material;
     if (m.map) m.map.anisotropy = aniso;
-    m.envMapIntensity = 0.6;
+    // metal needs its reflections; the rest mostly the sun, so its shadows show (the photo
+    // materials have a metal map and keep their diffuse environment low in the shader instead)
+    m.envMapIntensity = m.metalnessMap ? 1.0 : m.metalness > 0.5 ? 1.3 : 0.22;
     lit.set(o, m);
     flat.set(o, new THREE.MeshBasicMaterial(m.map ? { map: m.map } : { color: m.color, vertexColors: m.vertexColors }));
     if (m.name === "front" || m.name === "back") { detail.attach(m, m.name); detail.attach(flat.get(o), m.name); }
@@ -456,7 +477,15 @@ loader.load("3d/board.glb", gltf => {
   card.position.set(centre.x, 0.0008, 0);
   lift.position.set(-centre.x, -0.0008, 0);
   card.updateMatrixWorld(true);
+  // the shadow camera: over the card, from the light's direction, just big enough
+  const dir = new THREE.Vector3(-0.5, 1, -0.4).normalize();
+  sun.target.position.set(centre.x, 0, centre.z);
+  sun.position.copy(sun.target.position).addScaledVector(dir, 0.3);
+  const half = 0.5 * Math.hypot(size.x, size.z) + 0.01;
+  Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.15, far: 0.45 });
+  sun.shadow.camera.updateProjectionMatrix();
   $("status").hidden = true;
+  $("poster").hidden = true;
   fromHash(location.hash);
   controls.addEventListener("change", detail.schedule);
   detail.schedule();

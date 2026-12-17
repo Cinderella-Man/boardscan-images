@@ -19,6 +19,7 @@ tiles/front.dzi   the front's tile pyramid, tiles/front_files/<level>/<column>_<
 tiles/back.dzi    the back's, tiles/back_files/...
 3d.html           this folder's 3d.html, the 3D view
 3d/board.glb      the 3D model it shows (see below)
+3d/board_4k.glb   the same with 4096 px textures, for phones
 preview-3d.jpg    a render of the model (used for the 3D page's link previews)
 ```
 
@@ -51,7 +52,7 @@ mkdir pages && cd pages && git init -b gh-pages
 cp ../boardscan-images/site/index.html .
 cp ../boardscan-images/v5/front-preview.jpg preview.jpg
 cp ../boardscan-images/v5/back-preview.jpg preview-back.jpg
-cp ../boardscan-images/site/3d.html . && mkdir 3d && cp /path/to/board.glb 3d/
+cp ../boardscan-images/site/3d.html . && mkdir 3d && cp /path/to/board.glb /path/to/board_4k.glb 3d/
 cp /path/to/preview-3d.jpg .
 cp -r /path/to/tiles . && touch .nojekyll
 git add . && git commit -m "Zoomable viewer"
@@ -99,8 +100,8 @@ their datasheet heights. The scripts are not in boardscan yet.
   the current view as `#side=…&x=…&y=…&w=…`; the 3D view looks at the same place from 35° off
   vertical, and **2** or Esc goes back to the photo at the place the 3D view looks at. Front and
   Back turn the card over (F and B), as the back was scanned.
-- `3d/board.glb`: about 480,000 triangles, both textures 8192 px wide. The model as built (JPEG
-  textures, 33 MB) is compressed with [glTF Transform](https://gltf-transform.dev/) 4.5:
+- `3d/board.glb`: about 1,255,000 triangles, both photo textures 8192 px wide, occlusion 4096. The model as
+  built (JPEG textures, 68 MB) is compressed with [glTF Transform](https://gltf-transform.dev/) 4.5:
 
   ```bash
   gltf-transform webp board_full.glb tmp.glb --quality 80
@@ -108,15 +109,62 @@ their datasheet heights. The scripts are not in boardscan yet.
     --quantize-texcoord 16 --quantize-normal 10
   ```
 
-  which gives 14 MB: about 2.4 MB of geometry, 5.0 MB (front) and 6.8 MB (back) of WebP. The page loads
-  it with three.js 0.160's `GLTFLoader` and `MeshoptDecoder`.
-- **Solids.** 86 recognised parts (capacitor cans, chokes, inductors, regulators, MOSFETs, memory
-  and other chips, the back's tantalum capacitors) and two round spacers are real solids: the
-  outline is where the part stands above half its own height in the height map (a circle for
-  cans, a rounded rectangle otherwise), the height is its own, the top is the photo, the sides take
-  the median colour of the top (metallic for the aluminium cans), and the height map under and
-  around them is flattened. Everything else is the height map seen from each side, so connectors
-  and low parts show the top photo stretched down their sides, and there are no undercuts.
+  which gives 18.2 MB. For phones the board is simplified to 450,000 triangles instead, and
+  `gltf-transform resize --width 4096 --height 4096` comes first: 6.6 MB. The page loads it with
+  three.js 0.160's `GLTFLoader` and `MeshoptDecoder`.
+- **Resolution.** The heights come from focus-stack's depth maps of the full-size shots (6000 ×
+  4000) for the shapes and from the half-size peak estimate for the level; they are composed at a
+  quarter of the scans' full size (63 px per mm), smoothed edge-preservingly (a bilateral filter,
+  6 px and 0.08 mm: the grain of the finer depth goes, the steps at part edges stay sharp),
+  cleared of spikes (anything narrower than 0.3 mm standing over 0.25 mm above its surroundings:
+  bright silkscreen edges read as fins at this resolution; not at the mounting holes, whose
+  fittings are thin metal) and meshed on a 0.05 mm grid before simplifying.
+- **Materials.** Besides the photo and the ambient occlusion, both sides carry a metal and
+  roughness map: the gold fingers (the edge connector's pads, from the parts list, mapped onto the
+  back with the side-to-side registration), copper by its colour (the rings), and solder as the
+  bright grey parts of every pad and plated hole (white silkscreen has the same colour, but is
+  not on pads) are metal; the solder mask is satin and the silkscreen matte. In the shader the
+  environment's diffuse light is kept low and its reflections full, so the metal glints and the
+  shadows still show. The walls of the cut holes are plated copper.
+- **Solids.** Every recognised part, 896 in all, is a real solid, and the height map under and
+  around each is flattened (all of the 1 mm ring around it, so no low smear is left as a rim):
+  - 806 chip resistors and capacitors (0402 to 2512): a box of the package's size at the part's
+    centre and turn from the parts list (between its two pads), its measured height (the nominal
+    one where the reading is implausible), metal end caps, white ceramic sides on resistors;
+  - 87 cans, chokes, inductors, regulators, MOSFETs, memory and other chips, the crystal and two
+    round spacers: the outline is where the part stands above half its own height (a circle for
+    cans, a rounded rectangle otherwise; looked for over at least the size the package name gives,
+    as an inductor's box in the parts list may be only its pads), the height its own (the
+    crystal's lid reads 0.77 mm, so it gets the usual 1.1), metallic sides on the cans and the
+    crystal;
+  - the pin header J12 and the GPU package in steps: the height map in the part's area split into
+    its levels (GPU substrate and die; J12 a hollow header whose thin walls, which read low, are
+    built 0.7 mm thick from its outline up to its rim);
+  - the power connector J10 as its housing (where it stands within 2.5 mm of its top, opened with
+    a 1.6 mm square) and its three pins, which leave the housing's back and bend down to their
+    pads: each a tinned bar at the height its strip reads, from inside the housing to the strip's
+    end, and a leg from there to the board. The board in front of the housing, where the depth
+    reads the housing's blurred side, is flat;
+  - 10 through-hole solder joints on the back (of 69 plated holes, those carried across from the
+    other side included; the rest read flat): shiny solder reads badly (a ragged crown around a
+    pin that reads not at all), so each joint is a solid of revolution, a parabolic dome over 94%
+    of the pad, up to 55% of the reading (0.25 to 1 mm), with the clipped pin to the reading's
+    height, the pad's colour, metal.
+
+  The top is the photo; the sides take the median colour of the top. Everything else is the
+  height map seen from each side, so unrecognised parts show the top photo stretched down
+  their sides.
+- **Light.** The main light casts soft shadows (a 4096 px shadow map over the card); the
+  environment light is kept low so they show. Ambient occlusion is baked into the model (the
+  glTF occlusion texture of both photo materials): for every point, the height map with every
+  solid at its height is searched in 24 directions out to 7 mm for the steepest rise, and the
+  light the horizon leaves is stored; three.js applies it to the ambient light. The board edge
+  is the laminate's colour with the solder mask at top and bottom.
+- **Phones.** On touch devices and small or weaker screens the page loads `3d/board_4k.glb`
+  (the board simplified to 450,000 triangles, 4096 px textures, 6.6 MB) and uses a 2048 px shadow map and detail
+  canvas. Without a keyboard, three quick taps on the zoomable viewer's scale bar open the 3D view
+  at the same place (also hidden). While the model loads, `preview-3d.jpg` shows behind the
+  progress.
 - **Full detail.** The model's textures are 8192 px wide (about 40 px per mm). When the camera
   comes closer than that, the page fetches the tiles of `tiles/<side>.dzi` that are on screen, at
   the level the screen can show (up to the scans' 252.2 px per mm), draws them into one 4096 px
