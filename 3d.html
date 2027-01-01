@@ -31,7 +31,8 @@
   }
   html, body { margin: 0; height: 100%; background: var(--stage); color: var(--ink); font: 14px/1.45 var(--sans); overflow: hidden; }
   a { color: var(--gold); text-underline-offset: 2px; }
-  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #stage:active { cursor: grabbing; }
   .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
   .info {
@@ -40,6 +41,9 @@
   }
   .info h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.005em; }
   .info .meta { margin: 0; font: 12px/1.4 var(--mono); color: var(--muted); }
+  .hint { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .touch { display: none; }
+  @media (pointer: coarse) { .touch { display: inline; } .mouse { display: none; } }
   .info .about { margin: 0; color: var(--ink); font-size: 13px; }
   .info .lic { margin: 0; font-size: 12px; color: var(--muted); }
   .info details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; list-style: none; }
@@ -54,7 +58,7 @@
     border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer;
     font: 600 12.5px/1 var(--sans); padding: 8px 12px;
   }
-  .seg button[aria-pressed="true"] { background: var(--glass-hi); color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--glass-hi); color: var(--gold); }
   .seg button:hover { color: var(--ink); }
   button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
   .back2d { font-size: 12.5px; }
@@ -91,8 +95,9 @@
   .toast { position: fixed; z-index: 6; left: 50%; bottom: 70px; transform: translateX(-50%); padding: 8px 14px; font-size: 13px; }
 
   @media (max-width: 640px) {
-    .info { padding: 10px 12px; }
+    .info { padding: 10px 12px; max-width: calc(100vw - 52px); }
     .info h1 { font-size: 15px; }
+    .seg button { padding: 8px 10px; }
     .tools { top: auto; bottom: 64px; transform: none; }
   }
   .info, .tools, .readout { transition: opacity 0.2s ease, visibility 0.2s; }
@@ -101,7 +106,7 @@
 </style>
 </head>
 <body>
-<canvas id="stage" aria-label="3D model of a graphics card: drag to turn, scroll or pinch to zoom"></canvas>
+<canvas id="stage" aria-label="3D model of a graphics card. Drag to rotate or pan, arrows to pan, scroll or pinch to zoom."></canvas>
 
 <section class="info glass" aria-label="About this model">
   <h1>Graphics card in 3D</h1>
@@ -110,12 +115,17 @@
       <button type="button" data-side="front" aria-pressed="true">Front</button>
       <button type="button" data-side="back" aria-pressed="false">Back</button>
     </div>
+    <div class="seg" role="group" aria-label="Drag mode">
+      <button type="button" data-drag="rotate" aria-pressed="true" title="Drag to rotate the card">Rotate</button>
+      <button type="button" data-drag="pan" aria-pressed="false" title="Drag to move the card">Pan</button>
+    </div>
     <a class="back2d" id="to2d" href="./">Back to the photo (2)</a>
   </div>
-  <p class="meta">200.5 × 111.4 mm · 896 parts as solids · 18.2 MB (6.6 on phones)</p>
+  <p class="hint"><span class="mouse">Scroll to zoom · Right-drag or use arrow keys to pan</span><span class="touch">Pinch to zoom · Drag with two fingers to pan</span></p>
   <details>
     <summary>How it was made</summary>
     <div>
+      <p class="meta">200.5 × 111.4 mm · 896 parts as solids · 18.2 MB (6.6 on phones)</p>
       <p class="about">Every camera position on the CNC was shot as a focus stack: the camera rises 0.4 mm
         between shots, and each shot is sharp in one thin slice. Which shot is sharpest at a point
         tells how high that point is. Those heights, for both sides, make the solid; the two scans are
@@ -131,10 +141,10 @@
       <p class="about"><a href="https://github.com/Cinderella-Man/boardscan">boardscan</a> (the code) ·
         <a href="https://github.com/Cinderella-Man/boardscan-images">boardscan-images</a> ·
         <a href="3d/board.glb">the model (glTF, 18.2 MB)</a></p>
-      <p class="lic">Drag to turn, right-drag or two fingers to move, scroll or pinch to zoom. Close
-        up, the full-resolution photo loads for what is on screen (HD lights up). Click a point to
-        read its height. Keys: F and B turn the card, 0 shows all of it, H hides the panels,
-        2 goes back to the photo at the same place.</p>
+      <p class="lic">Choose Rotate or Pan for dragging. Scroll over a part to zoom, or use + and −.
+        Close up, HD lights up when the full-resolution photo loads. Click a point to read its height.
+        F and B turn the card over, 0 shows all of it, H hides the panels and 2 goes back to the
+        photo at the same place.</p>
       <p class="lic">CC BY 4.0 · Kamil Skowron, boardscan-images</p>
     </div>
   </details>
@@ -149,7 +159,7 @@
   <hr>
   <div class="lvl" id="exag-v">×1</div>
   <button type="button" id="exag" title="Exaggerate heights" aria-label="Exaggerate heights"><svg viewBox="0 0 24 24"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></button>
-  <button type="button" id="light" title="Shaded or photo colours" aria-label="Switch between shaded and photo colours" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg></button>
+  <button type="button" id="light" title="Fixed light. Switch to photo colours" aria-label="Fixed light. Switch to photo colours"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg><span id="light-mode">Fixed</span></button>
 </nav>
 
 <div class="readout glass" id="readout" aria-live="polite"><span class="k">Click to measure</span></div>
@@ -199,7 +209,11 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0d0c);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x50555a, 0.5));
+// A fixed fill under the board keeps the underside legible when orbiting past the edge.
+scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const fill = new THREE.DirectionalLight(0xffffff, 2.5);
+fill.position.set(-0.5, -1, -0.4);
+scene.add(fill);
 // the main light casts soft shadows over the whole board (placed on it once the model is in)
 const sun = new THREE.DirectionalLight(0xffffff, 2.7);
 sun.position.set(-0.5, 1, -0.4);
@@ -213,9 +227,56 @@ const camera = new THREE.PerspectiveCamera(35, 1, 0.0005, 5);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.screenSpacePanning = true;
+controls.mouseButtons.MIDDLE = null; // use the same gradual zoom as the wheel
+controls.keyPanSpeed = 28;
+controls.listenToKeyEvents(window);
 controls.minDistance = 0.003;
 controls.maxDistance = 1.2;
+
+// OrbitControls r160 rounds devicePixelRatio down to an integer for wheel zoom.
+// Below 1 that turns a single tick into a jump all the way to a distance limit.
+// Handle wheel input in CSS pixels and leave touch pinch to OrbitControls.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let zoom = null;
+function zoomBy(delta, x = innerWidth / 2, y = innerHeight / 2) {
+  if (!model || !delta) return;
+  const distance = controls.getDistance();
+  const scale = Math.exp(THREE.MathUtils.clamp(delta, -0.2, 0.2));
+  const goal = THREE.MathUtils.clamp((zoom?.goal ?? distance) * scale, controls.minDistance, controls.maxDistance);
+  // Scale both the camera and its pivot about the same point on the board.
+  // At grazing angles fall back to the plane facing the camera through the pivot.
+  const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const direction = new THREE.Vector3((2 * x / innerWidth - 1) * camera.aspect * halfHeight,
+                                      (1 - 2 * y / innerHeight) * halfHeight, -1).applyQuaternion(camera.quaternion);
+  const depth = (controls.target.y - camera.position.y) / direction.y;
+  const anchor = camera.position.clone().addScaledVector(direction, depth > 0 && depth < 3 * distance ? depth : distance);
+  zoom = { goal, anchor, last: zoom?.last ?? performance.now() };
+}
+function updateZoom(now) {
+  if (!zoom) return;
+  const remaining = 1 - zoom.goal / controls.getDistance();
+  const done = reducedMotion.matches || Math.abs(remaining) < 0.00005;
+  const dt = THREE.MathUtils.clamp(now - zoom.last, 0, 40);
+  const amount = remaining * (done ? 1 : 1 - Math.exp(-dt / 50));
+  camera.position.lerp(zoom.anchor, amount);
+  controls.target.lerp(zoom.anchor, amount);
+  zoom.last = now;
+  if (done) {
+    zoom = null;
+    detail.schedule();
+  }
+}
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+               e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? innerHeight : 1;
+  zoomBy(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.001), e.clientX, e.clientY);
+}, { capture: true, passive: false });
+canvas.addEventListener("pointermove", e => {
+  if (e.buttons === 4) zoomBy(e.movementY * 0.005);
+});
+controls.addEventListener("start", () => { zoom = null; });
 
 // card (rotated 180° about the board's y axis to show the back, as the back scan was taken)
 //  └ lift (heights exaggeration) └ the model, in metres, x = board x, y = up, z = board y
@@ -224,7 +285,7 @@ card.add(lift);
 scene.add(card);
 let model = null, centre = new THREE.Vector3(), size = new THREE.Vector3();
 let flipped = false, flipFrom = 0, flipTo = 0, flipT = 1, flipStart = 0;
-const lit = new Map(), flat = new Map();
+const fixed = new Map(), lit = new Map(), flat = new Map();
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -259,15 +320,20 @@ function hfov() {
 // ---- views ----
 function setFlip(back, animate) {
   flipped = back;
-  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.side === "back") === back)));
+  document.querySelectorAll("[data-side]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.side === "back") === back)));
   flipFrom = card.rotation.z;
   flipTo = back ? Math.PI : 0;
-  flipT = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
+  flipT = animate && !reducedMotion.matches ? 0 : 1;
   flipStart = performance.now();
   if (flipT === 1) { card.rotation.z = flipTo; detail.schedule(); }
   card.updateMatrixWorld(true);
 }
 function look(target, dist, dir) {
+  zoom = null;
+  // Clear any residual pan or rotation before jumping to a preset.
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
   controls.target.copy(target);
   camera.position.copy(target).addScaledVector(dir.normalize(), dist);
   camera.lookAt(target);
@@ -454,6 +520,12 @@ const detail = (() => {
 })();
 
 // ---- loading ----
+const lighting = [
+  { name: "Fixed", label: "fixed light", materials: fixed },
+  { name: "Photo", label: "photo colours", materials: flat },
+  { name: "Gloss", label: "reflective materials", materials: lit },
+];
+let lightMode = 0;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.load(SMALL ? "3d/board_4k.glb" : "3d/board.glb", gltf => {
   model = gltf.scene;
@@ -467,9 +539,15 @@ loader.load(SMALL ? "3d/board_4k.glb" : "3d/board.glb", gltf => {
     // metal needs its reflections; the rest mostly the sun, so its shadows show (the photo
     // materials have a metal map and keep their diffuse environment low in the shader instead)
     m.envMapIntensity = m.metalnessMap ? 1.0 : m.metalness > 0.5 ? 1.3 : 0.22;
+    const colour = { map: m.map, color: m.color, vertexColors: m.vertexColors };
+    // Diffuse shading preserves the cast shadows without camera-dependent highlights.
+    fixed.set(o, new THREE.MeshLambertMaterial({ ...colour, aoMap: m.aoMap, aoMapIntensity: m.aoMapIntensity }));
     lit.set(o, m);
-    flat.set(o, new THREE.MeshBasicMaterial(m.map ? { map: m.map } : { color: m.color, vertexColors: m.vertexColors }));
-    if (m.name === "front" || m.name === "back") { detail.attach(m, m.name); detail.attach(flat.get(o), m.name); }
+    flat.set(o, new THREE.MeshBasicMaterial(colour));
+    if (m.name === "front" || m.name === "back") {
+      for (const mode of lighting) detail.attach(mode.materials.get(o), m.name);
+    }
+    o.material = lighting[lightMode].materials.get(o);
   });
   new THREE.Box3().setFromObject(model).getSize(size);
   new THREE.Box3().setFromObject(model).getCenter(centre);
@@ -501,9 +579,16 @@ loader.load(SMALL ? "3d/board_4k.glb" : "3d/board.glb", gltf => {
 });
 
 // ---- controls ----
-document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+document.querySelectorAll("[data-side]").forEach(b => b.addEventListener("click", () => {
   const back = b.dataset.side === "back";
   if (back !== flipped) setFlip(back, true);
+}));
+const dragButtons = document.querySelectorAll("[data-drag]");
+dragButtons.forEach(b => b.addEventListener("click", () => {
+  const pan = b.dataset.drag === "pan";
+  controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+  controls.touches.ONE = pan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+  dragButtons.forEach(button => button.setAttribute("aria-pressed", String(button === b)));
 }));
 $("vfit").onclick = () => view("fit");
 $("vtop").onclick = () => view("top");
@@ -517,11 +602,13 @@ $("exag").onclick = () => {
   $("exag-v").textContent = "×" + EXAG[exag];
   marker.visible = false;
 };
-let photo = false;
 $("light").onclick = () => {
-  photo = !photo;
-  $("light").setAttribute("aria-pressed", String(photo));
-  if (model) model.traverse(o => { if (o.isMesh) o.material = (photo ? flat : lit).get(o); });
+  lightMode = (lightMode + 1) % lighting.length;
+  const mode = lighting[lightMode], next = lighting[(lightMode + 1) % lighting.length];
+  $("light-mode").textContent = mode.name;
+  $("light").title = `Using ${mode.label}. Switch to ${next.label}`;
+  $("light").setAttribute("aria-label", $("light").title);
+  for (const [mesh, material] of mode.materials) mesh.material = material;
 };
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800); }
 function toggleBare() {
@@ -533,6 +620,8 @@ document.addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   if (k === "2" || k === "escape") to2d();
   else if (k === "0") view("fit");
+  else if (k === "+" || k === "=") zoomBy(-0.1);
+  else if (k === "-") zoomBy(0.1);
   else if (k === "f") setFlip(false, true);
   else if (k === "b") setFlip(true, true);
   else if (k === "h") toggleBare();
@@ -545,9 +634,17 @@ marker.renderOrder = 10;
 marker.visible = false;
 scene.add(marker);
 let down = null;
-canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener("pointerdown", e => {
+  down = e.isPrimary && e.button === 0 ? e : null;
+});
+canvas.addEventListener("pointercancel", () => { down = null; });
+canvas.addEventListener("pointermove", e => {
+  if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 4) down = null;
+});
 canvas.addEventListener("pointerup", e => {
-  if (!model || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  const start = down;
+  down = null;
+  if (!model || !start || start.pointerId !== e.pointerId || Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 4) return;
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
   const hit = ray.intersectObject(model, true)[0];
   if (!hit) { marker.visible = false; $("readout").innerHTML = '<span class="k">Click to measure</span>'; return; }
@@ -572,6 +669,10 @@ renderer.setAnimationLoop(now => {
     marker.visible = false;
     if (flipT === 1) detail.schedule();
   }
+  updateZoom(now);
+  // Keep the pivot on the PCB while inspecting it from above. Near edge-on,
+  // screen-space movement still lets the user move vertically.
+  controls.screenSpacePanning = camera.position.y - controls.target.y < 0.25 * controls.getDistance();
   controls.update();
   renderer.render(scene, camera);
 });
