@@ -100,6 +100,11 @@ their datasheet heights. The scripts are not in boardscan yet.
   the current view as `#side=…&x=…&y=…&w=…`; the 3D view looks at the same place from 35° off
   vertical, and **2** or Esc goes back to the photo at the place the 3D view looks at. Front and
   Back turn the card over (F and B), as the back was scanned.
+- **Navigation.** Select Rotate or Pan to change what dragging with the left button or one finger
+  does. The arrow keys, right-drag and two-finger drag pan in either mode. Scroll over a part to
+  zoom towards it, pinch on a touchscreen, or use + and − or a middle-button drag to zoom around
+  the centre. The wheel respects the browser's reduced-motion preference. Press 0 to see the
+  whole card again.
 - `3d/board.glb`: about 1,255,000 triangles, both photo textures 8192 px wide, occlusion 4096. The model as
   built (JPEG textures, 68 MB) is compressed with [glTF Transform](https://gltf-transform.dev/) 4.5:
 
@@ -123,7 +128,7 @@ their datasheet heights. The scripts are not in boardscan yet.
   roughness map: the gold fingers (the edge connector's pads, from the parts list, mapped onto the
   back with the side-to-side registration), copper by its colour (the rings), and solder as the
   bright grey parts of every pad and plated hole (white silkscreen has the same colour, but is
-  not on pads) are metal; the solder mask is satin and the silkscreen matte. In the shader the
+  not on pads) are metal. The solder mask is satin and the silkscreen matte. In Gloss mode the
   environment's diffuse light is kept low and its reflections full, so the metal glints and the
   shadows still show. The walls of the cut holes are plated copper.
 - **Solids.** Every recognised part, 896 in all, is a real solid, and the height map under and
@@ -154,8 +159,11 @@ their datasheet heights. The scripts are not in boardscan yet.
   The top is the photo; the sides take the median colour of the top. Everything else is the
   height map seen from each side, so unrecognised parts show the top photo stretched down
   their sides.
-- **Light.** The main light casts soft shadows (a 4096 px shadow map over the card); the
-  environment light is kept low so they show. Ambient occlusion is baked into the model (the
+- **Light.** The sun button cycles between Fixed, Photo and Gloss. Fixed is the default.
+  Diffuse shading keeps highlights from moving with the camera. The main light casts soft
+  shadows (a 4096 px shadow map over the card) and a second light illuminates the underside.
+  Photo shows the scan colours alone. Gloss adds reflections from the room and the metal
+  and roughness maps described above. Ambient occlusion is baked into the model (the
   glTF occlusion texture of both photo materials): for every point, the height map with every
   solid at its height is searched in 24 directions out to 7 mm for the steepest rise, and the
   light the horizon leaves is stored; three.js applies it to the ambient light. The board edge
@@ -175,3 +183,11 @@ their datasheet heights. The scripts are not in boardscan yet.
   measures heights from how far neighbouring photos see a part shifted (geometry, not focus).
   Over 469 parts the focus-stack heights are a median 0.10 mm lower (0603 and 1206 capacitors
   agree within 0.04 mm, SOT-23 0.96 against 1.03 mm, tantalum 1.98 against 2.11 mm).
+
+### Checking the 3D controls
+
+With Node.js, Playwright and its Chromium browser installed, run `node tests/viewer-3d.cjs`
+from the repository root. The test opens the working copy of `site/3d.html` in Chromium
+with a device pixel ratio of 0.8. It loads the model from GitHub Pages and Three.js from
+the same CDN as the viewer. It checks gradual zoom in both directions, the four arrow
+keys, dragging in Pan mode and the lighting control.
